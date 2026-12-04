@@ -1,5 +1,23 @@
 # HextechRunes × CombatSolver Compatibility
 
+## 0.2.3 Windows preview
+
+Install **HextechSolverCompat** in the game's `mods/HextechSolverCompat` folder. Use Steam Workshop for [CombatSolver 1.0.9](https://steamcommunity.com/sharedfiles/filedetails/?id=3790899961), [HextechRunes 0.10.3](https://steamcommunity.com/sharedfiles/filedetails/?id=3747501308), and [RitsuLib 0.6.16](https://steamcommunity.com/sharedfiles/filedetails/?id=3747602295). This preview checks the installed binaries for Slay the Spire 2 **0.114.0 on Windows**.
+
+### Supported effects
+
+- **Player combat runes** — Blunt Force (`BigStrengthRune`), Forgotten Soul, Heavy Hitter, Swift and Safe, and Tap Dance.
+- **Player runes that change the loadout outside combat** — Attack-Defense Unity, Barbarian Way, Donation, Extreme Speed, Gold Card Customer, Jinlian's Box, Mirror Reflection, Mobile Home, Nonupeipe's Generosity, Orobas's Blessing, Portable Sleeping Bag, Prismatic Egg, and Vaku's Mockery.
+- **Enemy Hexes** — All Hail the King, Blunt Force (`BigStrength`), Giant Slayer, Heavy Hitter, Judicator, Mikael's Blessing, Mind Over Matter, and Stats on Stats on Stats.
+
+All active Hextech effects must be supported for a fight to be solved. For other effects, continue the fight manually. The game handles Hextech turn setup and any choices during setup.
+Test Subject fights with Stats on Stats on Stats require manual play until phase-transition scaling is supported.
+Mikael's Blessing can require manual play when a debuff has an unported removal callback.
+
+Run `dotnet build HextechSolverCompat.csproj -c Release` in the standard Windows Steam installation. Use [local.props.example](local.props.example) for another library location. Install `bin/Release/net9.0/HextechSolverCompat.dll` and `HextechSolverCompat.json` together. The Python packaging tools and `versions.lock.json` below correspond to the historical release.
+
+## Historical 0.1.0 release
+
 **Pinned-version macOS preview / 固定版本 macOS 预览版**
 
 [Download / 下载](https://github.com/tianyilt/HextechSolverCompat/releases/tag/v0.1.0-preview-macos) · [Workshop / 工坊](https://steamcommunity.com/sharedfiles/filedetails/?id=3814083983) · [PR224（Ready for review）](https://github.com/Torch1230/CombatSolver/pull/224) · [Publication verification / 发布状态](docs/PUBLICATION.md)
