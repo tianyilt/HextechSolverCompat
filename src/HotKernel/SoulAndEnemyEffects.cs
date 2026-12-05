@@ -25,8 +25,10 @@ internal static partial class HotKernelBridge
             prefix: nameof(BeginMikaelCardPlay), finalizer: nameof(EndMikaelCardPlay));
         Patch(harmony, typeof(HotCombatEngine), nameof(HotCombatEngine.DispatchHooks),
             prefix: nameof(CaptureMikaelCardPlay), postfix: nameof(AfterMikaelDamage));
+        Patch(harmony, typeof(HotCombatEngine), nameof(HotCombatEngine.DispatchHooks),
+            postfix: nameof(ReturnExhaustedStatusesAndCurses));
         Patch(harmony, typeof(HotMonsters), "ApplyAfterCreatureAddedHooks", postfix: nameof(ResetMikaelOnSpawn));
-        Patch(harmony, typeof(HotMonsters), "ResolveReviveMove", postfix: nameof(ApplyKingOnBossRevival));
+        Patch(harmony, typeof(HotMonsters), "ResolveReviveMove", postfix: nameof(ApplyOpeningHexesOnBossRevival));
     }
 
     private static void AddSoulAndEnemyBranchState(HotRootBuilder.BuilderContext ctx, ref CombatHotState hot,
@@ -39,6 +41,17 @@ internal static partial class HotKernelBridge
             if (index < 0)
                 throw Unsupported("Forgotten Soul definition could not be captured");
             ctx.Relics[index] = CreateBridgeRelic((ushort)index, soulEntry, HotHookMask.ModifyCardPlayResultLocation, false);
+        }
+
+        if ((capture.Effects.Enemy & EnemyEffects.ForgottenSoul) != 0)
+        {
+            if (activeRelics.Count >= byte.MaxValue)
+                throw Unsupported("Enemy Forgotten Soul requires a solver hook slot");
+            ushort id = checked((ushort)ctx.Relics.Count);
+            ctx.Relics.Add(CreateBridgeRelic(id, "HEXTECH_COMPAT_ENEMY_FORGOTTEN_SOUL",
+                HotHookMask.BeforeTurnEnd, false));
+            activeRelics.Add(new HotActiveRelic(id, byte.MaxValue));
+            activeRelicDefIds.Add(id);
         }
 
         if (capture.Effects.MikaelLimit == 0)
@@ -71,11 +84,21 @@ internal static partial class HotKernelBridge
                 || !int.TryParse(parts[1], out int hp) || !int.TryParse(parts[2], out int damage))
                 throw Unsupported("Mikael's Blessing could not capture its last damage event");
 
-            int keySlot = first + HotLimits.MaxEnemies;
-            int dealer = parts[3] == "none" ? -1 : unchecked((int)uint.Parse(parts[3], CultureInfo.InvariantCulture));
-            hot.RelicStates[keySlot] = new HotRelicState { Current = unchecked((int)target), PreviousOrAux = hp };
-            hot.RelicStates[keySlot + 1] = new HotRelicState { Current = damage, PreviousOrAux = dealer };
-            hot.RelicStates[keySlot + 2] = ToMikaelCardState(ParseMikaelCardKey(parts[4]));
+            for (int i = 0; i < hot.EnemyCount; i++)
+            {
+                ref HotCreature enemy = ref hot.Enemies[i].Vital;
+                if (enemy.CombatId != target)
+                    continue;
+                if (CanMikaelKeyAffectHealing(in enemy, hp, hot.RelicStates[first + i].Current, capture.Effects.MikaelLimit))
+                {
+                    int keySlot = first + HotLimits.MaxEnemies;
+                    int dealer = parts[3] == "none" ? -1 : unchecked((int)uint.Parse(parts[3], CultureInfo.InvariantCulture));
+                    hot.RelicStates[keySlot] = new HotRelicState { Current = unchecked((int)target), PreviousOrAux = hp };
+                    hot.RelicStates[keySlot + 1] = new HotRelicState { Current = damage, PreviousOrAux = dealer };
+                    hot.RelicStates[keySlot + 2] = ToMikaelCardState(ParseMikaelCardKey(parts[4]));
+                }
+                break;
+            }
         }
 
         _capture = capture with { Effects = capture.Effects with { MikaelSlot = first } };
@@ -128,6 +151,28 @@ internal static partial class HotKernelBridge
             args.ResultPile = (byte)HotPileKind.Discard;
     }
 
+    private static void ReturnExhaustedStatusesAndCurses(ref CombatHotState s, HotRules rules,
+        HotExecScratch scratch, HotHookMask hook, ref HotHookArgs args)
+    {
+        if (hook != HotHookMask.BeforeTurnEnd || args.Side != HotCombatSide.Player
+            || s.Player.CurrentHp <= 0 || scratch.NeedsChoice || HotCombatEngine.IsOverOrEnding(in s)
+            || !CapturedRules.TryGetValue(rules.RulesSnapshot, out CombatEffects? effects)
+            || (effects.Enemy & EnemyEffects.ForgottenSoul) == 0)
+            return;
+
+        // Moving a card extends Discard and shifts the start of Exhaust.
+        // Keep the same offset after each move to preserve Exhaust order.
+        for (int offset = 0; offset < s.ExhaustCount;)
+        {
+            int index = s.ExhaustStart + offset;
+            CardType type = rules.Cards[s.Cards[index].CardDefId].Type;
+            if (type is CardType.Status or CardType.Curse)
+                HotPiles.MoveCard(ref s, index, HotPileKind.Discard, s.DiscardCount);
+            else
+                offset++;
+        }
+    }
+
     private static void AfterMikaelDamage(ref CombatHotState s, ref HotColdSidecar? cold,
         HotRules rules, HotExecScratch scratch, HotHookMask hook, ref HotHookArgs args)
     {
@@ -140,6 +185,11 @@ internal static partial class HotKernelBridge
         ref HotCreature enemy = ref HotCombatEngine.GetCreatureRef(ref s, target);
         ref HotRelicState trigger = ref s.RelicStates[effects.MikaelSlot + target - 3];
         int keySlot = effects.MikaelSlot + HotLimits.MaxEnemies;
+        if (!CanMikaelKeyAffectHealing(in enemy, enemy.CurrentHp, trigger.Current, effects.MikaelLimit))
+        {
+            ClearMikaelKey(ref s, keySlot);
+            return;
+        }
         int targetId = unchecked((int)enemy.CombatId);
         int dealerId = HotCombatEngine.IsCreatureSlotValid(in s, args.ActorSlot)
             ? unchecked((int)HotCombatEngine.GetCreatureRef(ref s, args.ActorSlot).CombatId) : -1;
@@ -154,13 +204,26 @@ internal static partial class HotKernelBridge
         s.RelicStates[keySlot + 1] = new HotRelicState { Current = args.UnblockedDamage, PreviousOrAux = dealerId };
         s.RelicStates[keySlot + 2] = cardKey;
 
-        if (duplicate || enemy.CurrentHp <= 0 || enemy.CurrentHp * 2L >= enemy.MaxHp
-            || trigger.Current >= effects.MikaelLimit)
+        if (duplicate)
             return;
 
         trigger.Current++;
+        if (trigger.Current == effects.MikaelLimit)
+            ClearMikaelKey(ref s, keySlot);
         HotCombatEngine.HealCreature(ref s, ref cold, rules, scratch, target, Math.Max(1, enemy.MaxHp / 4));
         CleanseEnemy(ref s, rules, target);
+    }
+
+    // The duplicate key includes target and post-hit HP. A repeat at that HP can
+    // only suppress a heal if the target is below the threshold and has uses left.
+    private static bool CanMikaelKeyAffectHealing(in HotCreature enemy, int hp, int triggers, int limit)
+        => enemy.CurrentHp > 0 && hp > 0 && hp * 2L < enemy.MaxHp && triggers < limit;
+
+    private static void ClearMikaelKey(ref CombatHotState s, int slot)
+    {
+        s.RelicStates[slot] = default;
+        s.RelicStates[slot + 1] = default;
+        s.RelicStates[slot + 2] = default;
     }
 
     private static void BeginMikaelCardPlay(ref CombatHotState s, HotRules rules, int playOffsetInPlay,
@@ -311,15 +374,20 @@ internal static partial class HotKernelBridge
             s.RelicStates[effects.MikaelSlot + newEnemySlot] = default;
     }
 
-    private static void ApplyKingOnBossRevival(ref CombatHotState s, ref HotColdSidecar? cold,
+    private static void ApplyOpeningHexesOnBossRevival(ref CombatHotState s, ref HotColdSidecar? cold,
         HotRules rules, HotExecScratch scratch, byte slot, byte dealerSlot, HotMonsterId monsterId, string moveId)
     {
         // Native opening powers are already present in the live root and are
         // only re-applied by HextechRunes when Test Subject enters a new phase.
         if (monsterId != HotMonsterId.TestSubject || moveId != "RESPAWN_MOVE"
-            || !(rules.IsBossEncounter || rules.IsEliteEncounter)
-            || !CapturedRules.TryGetValue(rules.RulesSnapshot, out CombatEffects? effects)
-            || effects.KingSustainPercent == 0m)
+            || !CapturedRules.TryGetValue(rules.RulesSnapshot, out CombatEffects? effects))
+            return;
+
+        if (effects.Powers.VeilStacks > 0)
+            HotCombatEngine.ApplyPowerById(ref s, ref cold, rules, scratch, dealerSlot, dealerSlot,
+                HotPowerId.ArtifactPower, effects.Powers.VeilStacks);
+
+        if (!(rules.IsBossEncounter || rules.IsEliteEncounter) || effects.KingSustainPercent == 0m)
             return;
 
         int sustain = Math.Max(1, (int)decimal.Floor(s.Enemies[slot].Vital.MaxHp * effects.KingSustainPercent));

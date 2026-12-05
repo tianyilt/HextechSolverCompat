@@ -1,16 +1,18 @@
 # HextechRunes × CombatSolver Compatibility
 
-## 0.2.3 Windows preview
+## 0.2.28 Windows preview
 
 Install **HextechSolverCompat** in the game's `mods/HextechSolverCompat` folder. Use Steam Workshop for [CombatSolver 1.0.9](https://steamcommunity.com/sharedfiles/filedetails/?id=3790899961), [HextechRunes 0.10.3](https://steamcommunity.com/sharedfiles/filedetails/?id=3747501308), and [RitsuLib 0.6.16](https://steamcommunity.com/sharedfiles/filedetails/?id=3747602295). This preview checks the installed binaries for Slay the Spire 2 **0.114.0 on Windows**.
 
 ### Supported effects
 
-- **Player combat runes** — Blunt Force (`BigStrengthRune`), Forgotten Soul, Heavy Hitter, Swift and Safe, and Tap Dance.
-- **Player runes that change the loadout outside combat** — Attack-Defense Unity, Barbarian Way, Donation, Extreme Speed, Gold Card Customer, Jinlian's Box, Mirror Reflection, Mobile Home, Nonupeipe's Generosity, Orobas's Blessing, Portable Sleeping Bag, Prismatic Egg, and Vaku's Mockery.
-- **Enemy Hexes** — All Hail the King, Blunt Force (`BigStrength`), Giant Slayer, Heavy Hitter, Judicator, Mikael's Blessing, Mind Over Matter, and Stats on Stats on Stats.
+- **Player combat runes** — Blunt Force (`BigStrengthRune`), Bone Guard, Burning Interest, Deviant Cognition, Explosion Art, Fan the Hammer, Forgotten Soul, Heavy Hitter, Infinite Loop, Summon Forth, Swift and Safe, and Tap Dance.
+- **Player runes that affect rewards or the loadout outside combat** — Attack-Defense Unity, Barbarian Way, Dice Maniac, Donation, Double Vision, Extreme Speed, Gold Card Customer, Jinlian's Box, Mirror Reflection, Mobile Home, Nonupeipe's Generosity, Orobas's Blessing, Portable Sleeping Bag, Prismatic Egg, and Vaku's Mockery.
+- **Player Upgrade Reaper Form** — the solver imports the Reaper Form powers and card piles after the first-turn auto-play.
+- **Player forgers** — Block Forger, Dark Embrace Forger, Dexterity Forger, Scissors Forger (Silver and Gold), Shrink Forger, Stars Forger (Silver and Gold), Swift Forger, and Void Forger.
+- **Enemy Hexes** — All Hail the King, Blunt Force (`BigStrength`), Cerberus, Compensation, Final Form, Forgotten Soul, Frost Wraith, Giant Slayer, Heavy Hitter, Jeweled Gauntlet, Judicator, Mikael's Blessing, Mind Over Matter, Mirror Reflection, Omni Dragon Soul, Protective Veil, Something for Nothing, Stats on Stats on Stats, Sturdy, and Upgrade: Inklet.
 
-All active Hextech effects must be supported for a fight to be solved. For other effects, continue the fight manually. The game handles Hextech turn setup and any choices during setup.
+All active Hextech effects must be supported for a fight to be solved. CombatSolver can handle turn setup choices in supported fights. For other effects, continue the fight manually.
 Test Subject fights with Stats on Stats on Stats require manual play until phase-transition scaling is supported.
 Mikael's Blessing can require manual play when a debuff has an unported removal callback.
 

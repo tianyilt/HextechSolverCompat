@@ -1,20 +1,33 @@
 using System.Reflection;
 using System.Reflection.Emit;
+using System.Globalization;
 using CombatSolver.HotKernel;
 using HarmonyLib;
+using HextechRunes;
 using MegaCrit.Sts2.Core.Entities.Cards;
+using MegaCrit.Sts2.Core.Models;
+using MegaCrit.Sts2.Core.Models.Cards;
 
 namespace HextechSolverCompat;
 
 internal static partial class HotKernelBridge
 {
     private const string MindStateEntry = "HEXTECH_COMPAT_MIND_OVER_MATTER";
+    private static readonly Action<HotCardDef, bool> SetStrikeTag =
+        AccessTools.PropertySetter(typeof(HotCardDef), nameof(HotCardDef.IsStrikeTag))
+            .CreateDelegate<Action<HotCardDef, bool>>();
 
     private static void InstallAdditionalEffects(Harmony harmony)
     {
         Patch(harmony, typeof(HotRootBuilder), "FinalizeRules", prefix: nameof(AddBranchState));
         Patch(harmony, typeof(HotCombatEngine), "ResetPlayerTurnCounters", postfix: nameof(ResetMindDraw));
-        Patch(harmony, typeof(HotRelics), nameof(HotRelics.DispatchRelicHook), prefix: nameof(DispatchTapDance));
+        Patch(harmony, typeof(HotCombatEngine), "RunNextPlayerTurnStart", prefix: nameof(ApplyCompensationTicks));
+        MethodInfo settle = AccessTools.GetDeclaredMethods(typeof(HotCombatEngine))
+            .Single(method => method.Name == "SettleDamageTarget");
+        harmony.Patch(settle, transpiler: new HarmonyMethod(typeof(HotKernelBridge), nameof(InstallCompensationDamageHook)));
+        Patch(harmony, typeof(HotRelics), nameof(HotRelics.DispatchRelicHook), prefix: nameof(DispatchCompatRelics));
+        Patch(harmony, typeof(HotCombatEngine), "DispatchHooksCore", postfix: nameof(DispatchEnemyCardAndTurnEffects));
+        Patch(harmony, typeof(HotCombatEngine), nameof(HotCombatEngine.DispatchHooks), postfix: nameof(ApplyInfiniteLoopEnergy));
         Patch(harmony, typeof(HotCombatEngine), "ComputeModifiedBlockDecimal", postfix: nameof(ModifyStatsBlock));
         Patch(harmony, typeof(HotMonsters), "ApplyAfterCreatureAddedHooks", postfix: nameof(ApplyStatsOnSpawn));
 
@@ -34,7 +47,90 @@ internal static partial class HotKernelBridge
             return;
 
         AddSoulAndEnemyBranchState(ctx, ref hot, activeRelics, activeRelicDefIds);
+        AddPowerEffectRules(ctx, ref hot, activeRelics, activeRelicDefIds);
         capture = _capture!;
+
+        foreach (StarsForgeEffect stars in capture.Effects.StarsForges)
+        {
+            int index = ctx.Relics.FindIndex(def => def.Entry == stars.Entry);
+            if (index < 0)
+                throw Unsupported("Stars Forger definition could not be captured");
+            ctx.Relics[index] = CreateBridgeRelic((ushort)index, stars.Entry, stars.Hook, false);
+        }
+
+        if (capture.Effects.SummonForthEntry is { } summonEntry)
+        {
+            int index = ctx.Relics.FindIndex(def => def.Entry == summonEntry);
+            if (index < 0)
+                throw Unsupported("Summon Forth definition could not be captured");
+            ctx.Relics[index] = CreateBridgeRelic((ushort)index, summonEntry, HotHookMask.BeforeHandDraw, false);
+        }
+
+        if (capture.Effects.BlockForge is { } forge)
+        {
+            int index = ctx.Relics.FindIndex(def => def.Entry == forge.Entry);
+            if (index < 0)
+                throw Unsupported("Block Forger definition could not be captured");
+            ctx.Relics[index] = CreateBridgeRelic((ushort)index, forge.Entry, HotHookMask.AfterPlayerTurnStartEarly, false);
+        }
+
+        if (capture.Effects.ExplosionArt is { } explosion)
+        {
+            int index = ctx.Relics.FindIndex(def => def.Entry == explosion.Entry);
+            if (index < 0)
+                throw Unsupported("Explosion Art definition could not be captured");
+            ctx.Relics[index] = CreateBridgeRelic((ushort)index, explosion.Entry, HotHookMask.BeforeHandDraw, false);
+            ctx.EnsureCanonicalCardDef(ModelDb.Card<BigBang>());
+        }
+
+        HotHookMask enemyHooks = HotHookMask.None;
+        if ((capture.Effects.Enemy & EnemyEffects.SomethingForNothing) != 0)
+            enemyHooks |= HotHookMask.ModifyCardPlayResultLocation;
+        if (capture.Effects.OmniDragonSoul is { Tier: > 0 } || (capture.Effects.Enemy & EnemyEffects.Sturdy) != 0)
+            enemyHooks |= HotHookMask.BeforeSideTurnStart;
+        if ((capture.Effects.Enemy & EnemyEffects.MirrorReflection) != 0)
+            enemyHooks |= HotHookMask.AfterCardPlayed;
+        if (enemyHooks != HotHookMask.None)
+        {
+            if (activeRelics.Count >= byte.MaxValue)
+                throw Unsupported("Enemy card and turn effects require a solver hook slot");
+            ushort id = checked((ushort)ctx.Relics.Count);
+            ctx.Relics.Add(CreateBridgeRelic(id, "HEXTECH_COMPAT_ENEMY_CARD_AND_TURN", enemyHooks, false));
+            activeRelics.Add(new HotActiveRelic(id, byte.MaxValue));
+            activeRelicDefIds.Add(id);
+        }
+
+        if (capture.Effects.DeviantCognition)
+        {
+            // The builder owns these definitions, including the card generation pools.
+            // Set the tag before the solver freezes its rules and reachability data.
+            foreach (HotCardDef card in ctx.Cards)
+            {
+                if (card.Type == CardType.Attack && !card.IsStrikeTag)
+                    SetStrikeTag(card, true);
+            }
+        }
+
+        if (capture.Effects.InfiniteLoop is { } loop)
+        {
+            int index = ctx.Relics.FindIndex(def => def.Entry == loop.Entry);
+            if (index < 0)
+                throw Unsupported("Infinite Loop definition could not be captured");
+            ctx.Relics[index] = CreateBridgeRelic((ushort)index, loop.Entry, HotHookMask.ModifyMaxEnergy, false);
+        }
+
+        if (capture.Effects.FanTheHammer is { } fan)
+        {
+            int index = ctx.Relics.FindIndex(def => def.Entry == fan.Entry);
+            if (index < 0)
+                throw Unsupported("Fan the Hammer definition could not be captured");
+            int activeIndex = activeRelics.FindIndex(active => active.RelicDefId == ctx.Relics[index].DefId);
+            if (activeIndex < 0)
+                throw Unsupported("Fan the Hammer active state could not be captured");
+            _capture = capture with { Effects = capture.Effects with
+                { FanTheHammer = fan with { Slot = activeRelics[activeIndex].StateSlot } } };
+            capture = _capture;
+        }
 
         if (capture.Effects.TapDanceEntry is { } tapEntry)
         {
@@ -53,40 +149,159 @@ internal static partial class HotKernelBridge
             };
         }
 
-        if (capture.Effects.MindCost == 0)
-            return;
-
-        if (hot.RelicStateCount >= HotLimits.MaxRelicStates || activeRelics.Count >= byte.MaxValue)
-            throw Unsupported("Mind Over Matter requires one free solver state slot");
-
-        // The solver already packs, hashes and stamps these counters per branch.
-        // This definition only reserves a counter and has no simulated relic hooks.
-        byte slot = hot.RelicStateCount++;
-        var definition = new HotRelicDef
+        if (capture.Effects.MindCost != 0)
         {
-            DefId = checked((ushort)ctx.Relics.Count),
-            Entry = MindStateEntry,
-            HookMask = HotHookMask.None,
-            IsStateful = true,
-            IsTracked = false,
-            CanHealPlayer = false,
-            CanGenerateUnknown = false,
-        };
-        ctx.Relics.Add(definition);
-        activeRelics.Add(new HotActiveRelic(definition.DefId, slot));
-        activeRelicDefIds.Add(definition.DefId);
-        var modifier = capture.Modifier!;
-        ulong playerId = modifier.ActiveRunState.Players[0].NetId;
-        hot.RelicStates[slot] = new HotRelicState
+            if (hot.RelicStateCount >= HotLimits.MaxRelicStates || activeRelics.Count >= byte.MaxValue)
+                throw Unsupported("Mind Over Matter requires one free solver state slot");
+
+            // The solver already packs, hashes and stamps these counters per branch.
+            byte slot = hot.RelicStateCount++;
+            var definition = new HotRelicDef
+            {
+                DefId = checked((ushort)ctx.Relics.Count), Entry = MindStateEntry,
+                HookMask = HotHookMask.None, IsStateful = true, IsTracked = false,
+                CanHealPlayer = false, CanGenerateUnknown = false,
+            };
+            ctx.Relics.Add(definition);
+            activeRelics.Add(new HotActiveRelic(definition.DefId, slot));
+            activeRelicDefIds.Add(definition.DefId);
+            var modifier = capture.Modifier!;
+            ulong playerId = modifier.ActiveRunState.Players[0].NetId;
+            hot.RelicStates[slot] = new HotRelicState
+            {
+                Current = modifier.CombatTracking.MindOverMatterPlayersTriggeredThisTurn.Contains(playerId) ? 1 : 0,
+            };
+            _capture = capture with { Effects = capture.Effects with { MindSlot = slot } };
+            capture = _capture;
+        }
+
+        if ((capture.Effects.Enemy & EnemyEffects.Compensation) != 0)
         {
-            Current = modifier.CombatTracking.MindOverMatterPlayersTriggeredThisTurn.Contains(playerId) ? 1 : 0,
-        };
-        _capture = capture with { Effects = capture.Effects with { MindSlot = slot } };
+            if (hot.RelicStateCount + HotLimits.MaxEnemies > HotLimits.MaxRelicStates
+                || activeRelics.Count + HotLimits.MaxEnemies > byte.MaxValue)
+                throw Unsupported("Enemy Compensation requires solver state slots");
+            byte first = hot.RelicStateCount;
+            for (int i = 0; i < HotLimits.MaxEnemies; i++)
+            {
+                byte slot = hot.RelicStateCount++;
+                ushort defId = checked((ushort)ctx.Relics.Count);
+                var definition = new HotRelicDef
+                {
+                    DefId = defId, Entry = "HEXTECH_COMPAT_COMPENSATION_" + i.ToString("D2", CultureInfo.InvariantCulture),
+                    HookMask = HotHookMask.None, IsStateful = true, IsTracked = false,
+                    CanHealPlayer = false, CanGenerateUnknown = false,
+                };
+                ctx.Relics.Add(definition);
+                activeRelics.Add(new HotActiveRelic(defId, slot));
+                activeRelicDefIds.Add(defId);
+            }
+            _capture = capture with { Effects = capture.Effects with { CompensationSlot = first } };
+            string delayedDamageEntry = ModelDb.Power<HextechNextTurnDamagePower>().Id.Entry;
+            for (int i = hot.PowerCount - 1; i >= 0; i--)
+            {
+                ref HotPower power = ref hot.Powers[i];
+                if (power.PowerDefId >= ctx.Powers.Count || ctx.Powers[power.PowerDefId].Entry != delayedDamageEntry)
+                    continue;
+                if (power.OwnerSlot < 3)
+                    throw Unsupported("Enemy Compensation found delayed damage on a non-enemy target");
+                int stateSlot = first + power.OwnerSlot - 3;
+                if (stateSlot >= hot.RelicStateCount)
+                    throw Unsupported("Enemy Compensation delayed damage target could not be captured");
+                hot.RelicStates[stateSlot].Current = (int)Math.Min(9999L,
+                    (long)hot.RelicStates[stateSlot].Current + Math.Max(0, power.Amount));
+                HotCombatEngine.RemovePowerAt(ref hot, i);
+            }
+        }
     }
 
-    private static void DispatchTapDance(ref CombatHotState s, ref HotColdSidecar? cold,
+    private static void ApplyInfiniteLoopEnergy(HotRules rules, HotHookMask hook, ref HotHookArgs args)
+    {
+        if (hook == HotHookMask.ModifyMaxEnergy && args.ActorSlot == 0
+            && CapturedRules.TryGetValue(rules.RulesSnapshot, out CombatEffects? effects)
+            && effects.InfiniteLoop is { } loop)
+            args.MaxEnergy = checked(args.MaxEnergy + loop.Energy);
+    }
+
+    private static void DispatchCompatRelics(ref CombatHotState s, ref HotColdSidecar? cold,
         HotRules rules, HotExecScratch scratch, HotHookMask hook, byte activeRelicIdx, ref HotHookArgs args)
     {
+        if (hook is HotHookMask.AfterPlayerTurnStartEarly or HotHookMask.AfterSideTurnStart
+            && args.Side == HotCombatSide.Player && s.Player.CurrentHp > 0
+            && activeRelicIdx < rules.ActiveRelics.Length
+            && CapturedRules.TryGetValue(rules.RulesSnapshot, out CombatEffects? starsEffects))
+        {
+            string entry = rules.Relics[rules.ActiveRelics[activeRelicIdx].RelicDefId].Entry;
+            foreach (StarsForgeEffect stars in starsEffects.StarsForges)
+            {
+                if (stars.Entry == entry && stars.Hook == hook
+                    && (hook != HotHookMask.AfterSideTurnStart || s.PlayerTurnNumber == 1))
+                    HotCombatEngine.GainStars(ref s, ref cold, rules, scratch, stars.Stars);
+            }
+        }
+
+        if (hook == HotHookMask.BeforeHandDraw && args.ActorSlot == 0 && s.Player.CurrentHp > 0
+            && CapturedRules.TryGetValue(rules.RulesSnapshot, out CombatEffects? summonEffects)
+            && summonEffects.SummonForthEntry is { } summonEntry
+            && activeRelicIdx < rules.ActiveRelics.Length
+            && rules.Relics[rules.ActiveRelics[activeRelicIdx].RelicDefId].Entry == summonEntry)
+        {
+            Span<ushort> blades = stackalloc ushort[HotLimits.MaxCards];
+            int count = 0;
+            // Snapshot Draw, Discard and Exhaust before any moves change their order.
+            for (int i = s.DrawStart; i < s.PlayStart; i++)
+                if (rules.Cards[s.Cards[i].CardDefId].CardId == HotCustomCardId.SovereignBlade)
+                    blades[count++] = HotCombatEngine.EnsureCardUid(ref s, i);
+
+            foreach (ushort uid in blades[..count])
+            {
+                int index = HotCombatEngine.FindCardIndexByUidAnyPile(in s, uid);
+                HotCombatEngine.MoveCardToHandOrDiscard(ref s, index);
+            }
+        }
+
+        if (hook == HotHookMask.AfterPlayerTurnStartEarly && args.ActorSlot == 0
+            && CapturedRules.TryGetValue(rules.RulesSnapshot, out CombatEffects? startEffects)
+            && startEffects.BlockForge is { Block: > 0 } forge
+            && activeRelicIdx < rules.ActiveRelics.Length
+            && rules.Relics[rules.ActiveRelics[activeRelicIdx].RelicDefId].Entry == forge.Entry)
+        {
+            HotCombatEngine.GainBlockInternal(ref s, ref cold, rules, scratch, 0, forge.Block,
+                isCardBlock: false, cardIdx: -1, cardDefId: 0, isUnpowered: true);
+        }
+
+        if (hook == HotHookMask.BeforeHandDraw && args.ActorSlot == 0 && s.Player.CurrentHp > 0
+            && CapturedRules.TryGetValue(rules.RulesSnapshot, out CombatEffects? drawEffects)
+            && drawEffects.ExplosionArt is { } explosion
+            && activeRelicIdx < rules.ActiveRelics.Length
+            && rules.Relics[rules.ActiveRelics[activeRelicIdx].RelicDefId].Entry == explosion.Entry)
+        {
+            ushort bigBang = rules.GetCardDefId(HotCustomCardId.BigBang);
+            for (int i = 0; i < explosion.Cards && !scratch.NeedsChoice && !HotCombatEngine.IsOverOrEnding(in s); i++)
+                HotCombatEngine.AddGeneratedFixedCard(ref s, ref cold, rules, scratch, bigBang, HotPileKind.Hand);
+        }
+
+        if (CapturedRules.TryGetValue(rules.RulesSnapshot, out CombatEffects? fanEffects)
+            && fanEffects.FanTheHammer is { Slot: >= 0 } fan
+            && activeRelicIdx < rules.ActiveRelics.Length
+            && rules.ActiveRelics[activeRelicIdx].StateSlot == fan.Slot
+            && fan.Slot < s.RelicStateCount)
+        {
+            ref HotRelicState fanState = ref s.RelicStates[fan.Slot];
+            if (hook == HotHookMask.ModifyCardPlayCount && args.ActorSlot == 0
+                && args.CardDefId > 0 && args.CardDefId < rules.Cards.Length
+                && rules.Cards[args.CardDefId].Type == CardType.Attack && fanState.Current == 0)
+            {
+                fanState.Current = 1;
+                fanState.PreviousOrAux = args.CardUid;
+                args.PlayCount = checked(args.PlayCount + fan.Replays);
+            }
+            else if (hook == HotHookMask.AfterCardPlayed && fanState.PreviousOrAux != 0
+                && fanState.PreviousOrAux == args.CardUid && args.PlayIndex >= args.PlayCount - 1)
+            {
+                fanState.PreviousOrAux = 0;
+            }
+        }
+
         if (hook == HotHookMask.AfterCardPlayed && args.ActorSlot == 0
             && args.CardDefId > 0 && args.CardDefId < rules.Cards.Length
             && rules.Cards[args.CardDefId].Type == CardType.Attack
@@ -123,6 +338,86 @@ internal static partial class HotKernelBridge
         return code;
     }
 
+    private static IEnumerable<CodeInstruction> InstallCompensationDamageHook(IEnumerable<CodeInstruction> instructions)
+    {
+        var code = instructions.ToList();
+        MethodInfo preview = AccessTools.DeclaredMethod(typeof(HotCombatEngine), "PreviewUnblockedDamage");
+        Type sourceType = typeof(HotCombatEngine).GetNestedType("HotDamageSource", BindingFlags.NonPublic)
+            ?? throw new MissingMemberException(typeof(HotCombatEngine).FullName, "HotDamageSource");
+        MethodInfo capOnly = AccessTools.PropertyGetter(sourceType, "CapOnlyModifiers")
+            ?? throw new MissingMethodException(sourceType.FullName, "get_CapOnlyModifiers");
+        int call = code.FindLastIndex(instruction => instruction.Calls(preview));
+        if (call < 0 || call + 1 >= code.Count || !TryGetStoredLocal(code[call + 1], out LocalBuilder? local))
+            throw new InvalidOperationException("Could not locate the post-block damage amount for Compensation.");
+        int insert = call + 2;
+        var first = new CodeInstruction(OpCodes.Ldarg_0);
+        code.InsertRange(insert,
+        [
+            first, new(OpCodes.Ldarg_2), new(OpCodes.Ldarg_S, (byte)5), new(OpCodes.Ldarg_S, (byte)4),
+            new(OpCodes.Call, capOnly), new(OpCodes.Ldloca, local),
+            new(OpCodes.Call, AccessTools.DeclaredMethod(typeof(HotKernelBridge), nameof(SplitCompensationDamage))),
+        ]);
+        return code;
+    }
+
+    private static bool TryGetStoredLocal(CodeInstruction instruction, out LocalBuilder? local)
+    {
+        local = instruction.operand as LocalBuilder;
+        return (instruction.opcode == OpCodes.Stloc_S || instruction.opcode == OpCodes.Stloc) && local is not null;
+    }
+
+    [ThreadStatic] private static bool _resolvingCompensationTick;
+
+    private static void SplitCompensationDamage(ref CombatHotState s, HotRules rules, byte targetSlot,
+        bool capOnlyModifiers, ref decimal amount)
+    {
+        if (capOnlyModifiers || _resolvingCompensationTick || amount <= 0m || targetSlot < 3
+            || !CapturedRules.TryGetValue(rules.RulesSnapshot, out CombatEffects? effects)
+            || effects.CompensationSlot < 0)
+            return;
+        int stateSlot = effects.CompensationSlot + targetSlot - 3;
+        if ((uint)stateSlot >= s.RelicStateCount)
+            return;
+        int deferred = (int)Math.Min(decimal.Floor(amount / 2m), 9999m);
+        if (deferred <= 0)
+            return;
+        amount -= deferred;
+        if (amount < HotCombatEngine.GetCreatureRef(ref s, targetSlot).CurrentHp)
+            s.RelicStates[stateSlot].Current = (int)Math.Min(9999L, (long)s.RelicStates[stateSlot].Current + deferred);
+        else
+            s.RelicStates[stateSlot].Current = 0;
+    }
+
+    private static void ApplyCompensationTicks(ref CombatHotState s, ref HotColdSidecar? cold,
+        HotRules rules, HotExecScratch scratch, bool takingExtraTurn)
+    {
+        if (!CapturedRules.TryGetValue(rules.RulesSnapshot, out CombatEffects? effects)
+            || effects.CompensationSlot < 0)
+            return;
+        try
+        {
+            _resolvingCompensationTick = true;
+            int count = Math.Min((int)s.EnemyCount, HotLimits.MaxEnemies);
+            for (int i = 0; i < count; i++)
+            {
+                int stateSlot = effects.CompensationSlot + i;
+                if (stateSlot >= s.RelicStateCount)
+                    break;
+                int damage = s.RelicStates[stateSlot].Current;
+                s.RelicStates[stateSlot].Current = 0;
+                if (damage > 0 && HotCombatEngine.IsCreatureSlotValid(in s, (byte)(3 + i)))
+                    HotCombatEngine.DealDamage(ref s, ref cold, rules, scratch, 0xFF, (byte)(3 + i),
+                        damage, isPoweredAttack: false, isUnblockable: true);
+                if (scratch.NeedsChoice || HotCombatEngine.IsOverOrEnding(in s))
+                    return;
+            }
+        }
+        finally
+        {
+            _resolvingCompensationTick = false;
+        }
+    }
+
     private static void ApplyMindDraw(ref CombatHotState s, ref HotColdSidecar? cold, HotRules rules, ushort uid)
     {
         if (!CapturedRules.TryGetValue(rules.RulesSnapshot, out CombatEffects? effects)
@@ -143,8 +438,119 @@ internal static partial class HotKernelBridge
 
     private static void ResetMindDraw(ref CombatHotState s, HotRules rules)
     {
-        if (CapturedRules.TryGetValue(rules.RulesSnapshot, out CombatEffects? effects) && effects.MindSlot >= 0)
+        if (!CapturedRules.TryGetValue(rules.RulesSnapshot, out CombatEffects? effects))
+            return;
+        if (effects.MindSlot >= 0)
             s.RelicStates[effects.MindSlot].Current = 0;
+        if (effects.FanTheHammer is { Slot: >= 0 } fan && fan.Slot < s.RelicStateCount)
+            s.RelicStates[fan.Slot] = default;
+    }
+
+    private static void DispatchEnemyCardAndTurnEffects(ref CombatHotState s, ref HotColdSidecar? cold,
+        HotRules rules, HotExecScratch scratch, HotHookMask hook, ref HotHookArgs args, byte phaseMask)
+    {
+        if (phaseMask != 3 || scratch.NeedsChoice
+            || hook is not (HotHookMask.BeforeSideTurnStart or HotHookMask.ModifyCardPlayResultLocation or HotHookMask.AfterCardPlayed)
+            || !CapturedRules.TryGetValue(rules.RulesSnapshot, out CombatEffects? effects))
+            return;
+
+        if (hook == HotHookMask.AfterCardPlayed)
+        {
+            if ((effects.Enemy & EnemyEffects.MirrorReflection) != 0
+                && args.ActorSlot == 0 && args.PlayIndex == 0 && !args.IsAutoPlay
+                && args.CardDefId > 0 && args.CardDefId < rules.Cards.Length
+                && !HotCombatEngine.IsOverOrEnding(in s))
+            {
+                HotCardDef def = rules.Cards[args.CardDefId];
+                int index = HotCombatEngine.FindCardIndexByUidAnyPile(in s, args.CardUid);
+                if (index >= 0 && def.Rarity == CardRarity.Basic && (def.IsStrikeTag || def.IsDefendTag))
+                {
+                    HotCard clone = HotRelics.CloneCardWithCostOverflow(ref s, ref cold, rules, index);
+                    HotColdSidecar.CloneDecimalVar(ref cold, args.CardUid, clone.CardUid);
+                    HotCombatEngine.AddGeneratedCardInstance(ref s, ref cold, rules, scratch, in clone,
+                        HotPileKind.Discard, dstOffset: 0, createdByPlayer: false);
+                }
+            }
+            return;
+        }
+
+        if (hook == HotHookMask.BeforeSideTurnStart && args.Side == HotCombatSide.Enemy
+            && (effects.Enemy & EnemyEffects.Sturdy) != 0)
+        {
+            for (int i = 0; i < s.RosterCount && !scratch.NeedsChoice; i++)
+            {
+                byte slot = (byte)(3 + s.ActiveEnemyRoster[i]);
+                ref HotCreature enemy = ref HotCombatEngine.GetCreatureRef(ref s, slot);
+                if (enemy.CurrentHp <= 0)
+                    continue;
+                decimal fraction = enemy.CurrentHp * 2L < enemy.MaxHp ? 0.04m : 0.02m;
+                int heal = HextechEnemyHexContext.FractionOfMaxHp(enemy.MaxHp, fraction);
+                HotCombatEngine.HealCreature(ref s, ref cold, rules, scratch, slot, heal);
+            }
+            return;
+        }
+
+        if (hook == HotHookMask.ModifyCardPlayResultLocation)
+        {
+            if (args.ActorSlot == 0 && (effects.Enemy & EnemyEffects.SomethingForNothing) != 0
+                && SomethingForNothingRune.IsZeroCostPlay(args.EnergySpent))
+                args.ResultPile = (byte)HotPileKind.Exhaust;
+            return;
+        }
+
+        if (args.Side != HotCombatSide.Player || s.Player.CurrentHp <= 0
+            || effects.OmniDragonSoul is not { Tier: > 0 } omni)
+            return;
+
+        int roll = StableOmniDragonSoulIndex(omni, s.RoundNumber);
+        HotPowerId power = roll switch
+        {
+            0 => HotPowerId.WeakPower,
+            1 => HotPowerId.FrailPower,
+            _ => HotPowerId.VulnerablePower,
+        };
+        for (byte slot = 0; slot < 3; slot++)
+        {
+            if (HotCombatEngine.IsCreatureSlotValid(in s, slot)
+                && HotCombatEngine.GetCreatureRef(ref s, slot).CurrentHp > 0)
+                HotCombatEngine.ApplyPowerById(ref s, ref cold, rules, scratch, slot, 0xFF, power, omni.Tier);
+        }
+    }
+
+    private static int StableOmniDragonSoulIndex(OmniDragonSoulEffect effect, int round)
+    {
+        const ulong offset = 14695981039346656037UL;
+        const ulong prime = 1099511628211UL;
+        ulong hash = offset;
+        static void Add(ref ulong value, string text)
+        {
+            unchecked
+            {
+                foreach (char ch in text)
+                {
+                    value ^= ch;
+                    value *= prime;
+                }
+            }
+        }
+
+        Add(ref hash, effect.Seed);
+        Add(ref hash, "|act:");
+        Add(ref hash, effect.Act.ToString(CultureInfo.InvariantCulture));
+        Add(ref hash, "|floor:");
+        Add(ref hash, effect.Floor.ToString(CultureInfo.InvariantCulture));
+        Add(ref hash, "|enemy-omni-dragon-soul-debuff");
+        Add(ref hash, "|");
+        Add(ref hash, round.ToString(CultureInfo.InvariantCulture));
+        unchecked
+        {
+            hash ^= hash >> 33;
+            hash *= 0xff51afd7ed558ccdUL;
+            hash ^= hash >> 33;
+            hash *= 0xc4ceb9fe1a85ec53UL;
+            hash ^= hash >> 33;
+        }
+        return (int)(hash % 3);
     }
 
     private static void ModifyStatsBlock(HotRules rules, byte targetSlot, ref decimal __result)
