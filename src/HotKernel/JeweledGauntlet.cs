@@ -23,11 +23,13 @@ internal static partial class HotKernelBridge
         Patch(harmony, builder, "CompileMonsterMachine", postfix: nameof(CaptureRepeatableMoves));
         Patch(harmony, typeof(HotMonsters), nameof(HotMonsters.ExecuteMonsterMove),
             prefix: nameof(PlanEnemyRepeat), postfix: nameof(RepeatEnemyMove));
+        InstallEnemyFan(harmony);
     }
 
     private static void CaptureRepeatableMoves(ushort monsterDefId, MonsterModel monster,
         MonsterMoveStateMachine liveMachine, HotMonsterMachine __result)
     {
+        CaptureEnemyFanMoves(monsterDefId, monster, liveMachine, __result);
         if (_capture?.Effects.JeweledGauntlet is not { } effect)
             return;
 
@@ -84,19 +86,24 @@ internal static partial class HotKernelBridge
     private static void RepeatEnemyMove(ref CombatHotState s, ref HotColdSidecar? cold, HotRules rules,
         HotExecScratch scratch, int enemySlot, short __state)
     {
-        if (__state < 0 || scratch.NeedsChoice || enemySlot >= s.EnemyCount
-            || s.Enemies[enemySlot].CurrentMoveNode != __state || s.Enemies[enemySlot].SteamPhase != 0
-            || !CanRepeatEnemyMove(ref s, enemySlot))
+        if (_repeatingEnemyMove)
             return;
 
-        _repeatingEnemyMove = true;
-        try
+        if (__state >= 0 && !scratch.NeedsChoice && enemySlot < s.EnemyCount
+            && s.Enemies[enemySlot].CurrentMoveNode == __state && s.Enemies[enemySlot].SteamPhase == 0
+            && CanRepeatEnemyMove(ref s, enemySlot))
         {
-            HotMonsters.ExecuteMonsterMove(ref s, ref cold, rules, scratch, enemySlot);
+            _repeatingEnemyMove = true;
+            try
+            {
+                HotMonsters.ExecuteMonsterMove(ref s, ref cold, rules, scratch, enemySlot);
+            }
+            finally
+            {
+                _repeatingEnemyMove = false;
+            }
         }
-        finally
-        {
-            _repeatingEnemyMove = false;
-        }
+
+        ExecuteEnemyFanFollowUp(ref s, ref cold, rules, scratch, enemySlot);
     }
 }
