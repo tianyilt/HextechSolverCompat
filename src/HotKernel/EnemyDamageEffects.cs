@@ -12,12 +12,18 @@ internal static partial class HotKernelBridge
     private const string EnemyDamageEntryPrefix = "HEXTECH_COMPAT_ENEMY_DAMAGE_";
     private const int EscapedThreshold = 4;
     private const int BloodPactCountMask = 3;
+    private const int TormentorCountIncrement = 8;
+    private const int TormentorCountMask = 3 * TormentorCountIncrement;
+    private const int PorcupineHitIncrement = 32;
+    private const int PorcupineHitMask = 3 * PorcupineHitIncrement;
+    private const int PorcupineThornsShift = 7;
 
     private static PowerEffects AddEnemyDamageState(HotRootBuilder.BuilderContext ctx, ref CombatHotState hot,
         List<HotActiveRelic> activeRelics, List<ushort> activeRelicDefIds, RootCapture capture, PowerEffects powers)
     {
         bool bloodPact = (capture.Effects.Enemy & EnemyEffects.BloodPact) != 0;
         bool escapePlan = (capture.Effects.Enemy & EnemyEffects.EscapePlan) != 0;
+        bool tormentor = (capture.Effects.Enemy & EnemyEffects.Tormentor) != 0;
         ushort bloodDefId = 0;
         if (bloodPact)
         {
@@ -34,20 +40,35 @@ internal static partial class HotKernelBridge
         }
         if (escapePlan)
             ctx.EnsurePowerDef(ModelDb.Power<ShrinkPower>());
+        if (powers.PorcupineThorns > 0)
+            ctx.EnsurePowerDef(ModelDb.Power<ThornsPower>());
 
         int start = hot.RelicStateCount;
         var tracking = capture.Modifier!.CombatTracking;
+        HotHookMask hooks = HotHookMask.BeforeSideTurnStart;
+        if (bloodPact || escapePlan || powers.PorcupineThorns > 0)
+            hooks |= HotHookMask.AfterDamageReceived;
+        if (tormentor)
+            hooks |= HotHookMask.AfterPowerAmountChanged;
+        if (powers.PorcupineThorns > 0)
+            hooks |= HotHookMask.BeforeTurnEnd;
         for (int i = 0; i < HotLimits.MaxEnemies; i++)
         {
             int slot = AddEnemyProcSlot(ctx, ref hot, activeRelics, activeRelicDefIds,
-                EnemyDamageEntryPrefix + i, i == 0 ? HotHookMask.BeforeSideTurnStart | HotHookMask.AfterDamageReceived : HotHookMask.None, 0);
+                EnemyDamageEntryPrefix + i, i == 0 ? hooks : HotHookMask.None, 0);
             if (i >= hot.EnemyCount)
                 continue;
             uint id = hot.Enemies[i].Vital.CombatId;
             hot.RelicStates[slot].PreviousOrAux = unchecked((int)id);
             hot.RelicStates[slot].Current =
                 (bloodPact ? tracking.BloodPactProcsThisTurn.GetValueOrDefault(id) : 0)
-                | (escapePlan && tracking.EscapePlanTriggered.Contains(id) ? EscapedThreshold : 0);
+                | (escapePlan && tracking.EscapePlanTriggered.Contains(id) ? EscapedThreshold : 0)
+                | (tormentor ? tracking.TormentorProcsThisTurn.GetValueOrDefault(id) * TormentorCountIncrement : 0)
+                | (powers.PorcupineThorns > 0
+                    ? (tracking.EnemyPorcupineUnblockedHitsThisCombat.GetValueOrDefault(id)
+                        % PorcupineEnemyHex.HitsPerTriggerPerPlayer) * PorcupineHitIncrement
+                        | (tracking.EnemyPorcupineTemporaryThornsThisTurn.GetValueOrDefault(id) << PorcupineThornsShift)
+                    : 0);
         }
         return powers with { EnemyDamageSlot = start, BloodPactDefId = bloodDefId };
     }
@@ -60,7 +81,7 @@ internal static partial class HotKernelBridge
         if (hook == HotHookMask.BeforeSideTurnStart && args.Side == HotCombatSide.Player)
         {
             for (int i = 0; i < HotLimits.MaxEnemies; i++)
-                s.RelicStates[firstSlot + i].Current &= ~BloodPactCountMask;
+                s.RelicStates[firstSlot + i].Current &= ~(BloodPactCountMask | TormentorCountMask);
             if (escapePlan)
                 for (int i = 0; i < s.RosterCount && !scratch.NeedsChoice; i++)
                     ApplyEscapePlan(ref s, ref cold, rules, scratch, s.ActiveEnemyRoster[i], firstSlot);
@@ -81,8 +102,47 @@ internal static partial class HotKernelBridge
                 HotPowerId.StrengthPower, 1);
             HotCombatEngine.ApplyPower(ref s, ref cold, rules, scratch, args.TargetSlot, args.TargetSlot, blood, 1);
         }
+        if (effects.Powers.PorcupineThorns > 0 && !scratch.NeedsChoice)
+        {
+            if ((tracking.Current & PorcupineHitMask) == PorcupineHitMask)
+            {
+                tracking.Current &= ~PorcupineHitMask;
+                tracking.Current += effects.Powers.PorcupineThorns << PorcupineThornsShift;
+                HotCombatEngine.ApplyPowerById(ref s, ref cold, rules, scratch, args.TargetSlot, args.TargetSlot,
+                    HotPowerId.ThornsPower, effects.Powers.PorcupineThorns, isCardSource: args.CardDefId != 0);
+            }
+            else
+                tracking.Current += PorcupineHitIncrement;
+        }
         if (escapePlan && !scratch.NeedsChoice)
             ApplyEscapePlan(ref s, ref cold, rules, scratch, enemySlot, firstSlot);
+    }
+
+    private static void RetirePorcupineThorns(ref CombatHotState s, ref HotColdSidecar? cold,
+        HotRules rules, HotExecScratch scratch, int firstSlot)
+    {
+        Span<(uint Id, byte Enemy)> pending = stackalloc (uint, byte)[HotLimits.MaxEnemies];
+        int count = 0;
+        for (byte i = 0; i < s.EnemyCount; i++)
+        {
+            HotRelicState state = s.RelicStates[firstSlot + i];
+            if ((uint)state.Current >> PorcupineThornsShift != 0)
+                pending[count++] = (unchecked((uint)state.PreviousOrAux), i);
+        }
+        pending[..count].Sort();
+        foreach (var (id, enemy) in pending[..count])
+        {
+            ref HotRelicState state = ref s.RelicStates[firstSlot + enemy];
+            int thorns = (int)((uint)state.Current >> PorcupineThornsShift);
+            state.Current &= (1 << PorcupineThornsShift) - 1;
+            if (s.Enemies[enemy].Vital.CombatId == id && HotCombatEngine.IsValidEnemyTarget(in s, enemy))
+            {
+                byte target = (byte)(3 + enemy);
+                HotCombatEngine.ApplyPowerById(ref s, ref cold, rules, scratch, target, target, HotPowerId.ThornsPower, -thorns);
+            }
+            if (scratch.NeedsChoice)
+                return;
+        }
     }
 
     private static ref HotRelicState GetEnemyDamageState(ref CombatHotState s, int enemySlot, int firstSlot)
@@ -109,7 +169,7 @@ internal static partial class HotKernelBridge
         HotCombatEngine.ApplyPowerById(ref s, ref cold, rules, scratch, owner, owner, HotPowerId.ShrinkPower, 1);
     }
 
-    private static void NormalizeEnemyDamageContinuation(StringBuilder text)
+    private static void NormalizeEnemyRosterCounters(StringBuilder text, string entryPrefix, string stampField)
     {
         const string field = ";relicCounters=";
         string stamp = text.ToString();
@@ -126,7 +186,7 @@ internal static partial class HotKernelBridge
         SortedDictionary<uint, int> counters = new();
         foreach (string entry in stamp[start..end].Split(','))
         {
-            if (!entry.StartsWith(EnemyDamageEntryPrefix, StringComparison.Ordinal))
+            if (!entry.StartsWith(entryPrefix, StringComparison.Ordinal))
             {
                 relics.Add(entry);
                 continue;
@@ -138,7 +198,7 @@ internal static partial class HotKernelBridge
                 counters[id] = count;
         }
         text.Remove(start, end - start).Insert(start, string.Join(",", relics));
-        text.Append(";hextech_enemy_damage=");
+        text.Append(stampField);
         foreach ((uint id, int count) in counters)
             text.Append(id).Append('/').Append(count).Append(',');
     }

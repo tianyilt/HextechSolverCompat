@@ -28,7 +28,6 @@ internal static partial class HotKernelBridge
         Patch(harmony, typeof(HotCombatEngine), nameof(HotCombatEngine.DispatchHooks),
             postfix: nameof(ReturnExhaustedStatusesAndCurses));
         Patch(harmony, typeof(HotMonsters), "ApplyAfterCreatureAddedHooks", postfix: nameof(ResetMikaelOnSpawn));
-        Patch(harmony, typeof(HotMonsters), "ResolveReviveMove", postfix: nameof(ApplyOpeningHexesOnBossRevival));
     }
 
     private static void AddSoulAndEnemyBranchState(HotRootBuilder.BuilderContext ctx, ref CombatHotState hot,
@@ -372,27 +371,5 @@ internal static partial class HotKernelBridge
     {
         if (CapturedRules.TryGetValue(rules.RulesSnapshot, out CombatEffects? effects) && effects.MikaelSlot >= 0)
             s.RelicStates[effects.MikaelSlot + newEnemySlot] = default;
-    }
-
-    private static void ApplyOpeningHexesOnBossRevival(ref CombatHotState s, ref HotColdSidecar? cold,
-        HotRules rules, HotExecScratch scratch, byte slot, byte dealerSlot, HotMonsterId monsterId, string moveId)
-    {
-        // Native opening powers are already present in the live root and are
-        // only re-applied by HextechRunes when Test Subject enters a new phase.
-        if (monsterId != HotMonsterId.TestSubject || moveId != "RESPAWN_MOVE"
-            || !CapturedRules.TryGetValue(rules.RulesSnapshot, out CombatEffects? effects))
-            return;
-
-        if (effects.Powers.VeilStacks > 0)
-            HotCombatEngine.ApplyPowerById(ref s, ref cold, rules, scratch, dealerSlot, dealerSlot,
-                HotPowerId.ArtifactPower, effects.Powers.VeilStacks);
-
-        if (!(rules.IsBossEncounter || rules.IsEliteEncounter) || effects.KingSustainPercent == 0m)
-            return;
-
-        int sustain = Math.Max(1, (int)decimal.Floor(s.Enemies[slot].Vital.MaxHp * effects.KingSustainPercent));
-        HotCombatEngine.ApplyPowerById(ref s, ref cold, rules, scratch, dealerSlot, 0xFF, HotPowerId.ArtifactPower, 3);
-        HotCombatEngine.ApplyPowerById(ref s, ref cold, rules, scratch, dealerSlot, 0xFF, HotPowerId.PlatingPower, sustain);
-        HotCombatEngine.ApplyPowerById(ref s, ref cold, rules, scratch, dealerSlot, 0xFF, HotPowerId.RegenPower, sustain);
     }
 }

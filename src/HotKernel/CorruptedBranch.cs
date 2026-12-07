@@ -83,4 +83,43 @@ internal static partial class HotKernelBridge
             [.. salt, "|", selected.Key, "|", "pool", "|", selected.Key]);
         HotCombatEngine.AddGeneratedFixedCard(ref s, ref cold, rules, scratch, selected.Cards[index], HotPileKind.Hand);
     }
+
+    private static readonly HotCustomCardId[] EnemyBranchStatuses =
+        [HotCustomCardId.Burn, HotCustomCardId.Dazed, HotCustomCardId.Slimed, HotCustomCardId.Wound, HotCustomCardId.Void];
+
+    private sealed record EnemyCorruptedBranchEffect(string[] HashPrefix, string PlayerKey, int Ordinal, int Slot = -1);
+
+    private static EnemyCorruptedBranchEffect CaptureEnemyCorruptedBranch(HextechMayhemModifier modifier, Player owner)
+    {
+        var run = (RunState)owner.RunState;
+        int ordinal = HextechCombatProcTracker.GetPlayerRuneProcsInCombat(
+            modifier.CombatTracking, owner, nameof(CorruptedBranchEnemyHex));
+        return new([run.Rng.StringSeed, "|act:", run.CurrentActIndex.ToString(), "|floor:", run.TotalFloor.ToString()],
+            HextechStableRandom.PlayerKey(owner), ordinal);
+    }
+
+    private static EnemyCorruptedBranchEffect AddEnemyCorruptedBranchRules(HotRootBuilder.BuilderContext ctx,
+        ref CombatHotState hot, List<HotActiveRelic> activeRelics, List<ushort> activeRelicDefIds,
+        EnemyCorruptedBranchEffect effect)
+    {
+        ctx.EnsureCanonicalCardDef(ModelDb.Card<MegaCrit.Sts2.Core.Models.Cards.Burn>());
+        ctx.EnsureCanonicalCardDef(ModelDb.Card<MegaCrit.Sts2.Core.Models.Cards.Dazed>());
+        ctx.EnsureCanonicalCardDef(ModelDb.Card<MegaCrit.Sts2.Core.Models.Cards.Slimed>());
+        ctx.EnsureCanonicalCardDef(ModelDb.Card<MegaCrit.Sts2.Core.Models.Cards.Wound>());
+        ctx.EnsureCanonicalCardDef(ModelDb.Card<MegaCrit.Sts2.Core.Models.Cards.Void>());
+        int slot = AddEnemyProcSlot(ctx, ref hot, activeRelics, activeRelicDefIds,
+            "HEXTECH_COMPAT_ENEMY_CORRUPTED_BRANCH", HotHookMask.AfterCardExhausted, effect.Ordinal);
+        return effect with { Slot = slot };
+    }
+
+    private static void ApplyEnemyCorruptedBranch(ref CombatHotState s, ref HotColdSidecar? cold,
+        HotRules rules, HotExecScratch scratch, EnemyCorruptedBranchEffect effect)
+    {
+        int ordinal = s.RelicStates[effect.Slot].Current++;
+        int selected = HextechStableRandom.IndexFromRawParts(EnemyBranchStatuses.Length,
+            [.. effect.HashPrefix, "|enemy-corrupted-branch-status|", effect.PlayerKey, "|", ordinal.ToString()]);
+        ushort card = rules.GetCardDefId(EnemyBranchStatuses[selected]);
+        HotCombatEngine.AddGeneratedFixedCard(ref s, ref cold, rules, scratch, card, HotPileKind.Discard,
+            dstOffset: -2, createdByPlayer: false);
+    }
 }

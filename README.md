@@ -1,29 +1,29 @@
 # HextechRunes × CombatSolver Compatibility
 
-## 0.2.41 Windows preview
+## 0.2.65 Windows preview
 
 Install **HextechSolverCompat** in the game's `mods/HextechSolverCompat` folder. Use Steam Workshop for [CombatSolver 1.0.9](https://steamcommunity.com/sharedfiles/filedetails/?id=3790899961), [HextechRunes 0.10.3](https://steamcommunity.com/sharedfiles/filedetails/?id=3747501308), and [RitsuLib 0.6.16](https://steamcommunity.com/sharedfiles/filedetails/?id=3747602295). This preview checks the installed binaries for Slay the Spire 2 **0.114.0 on Windows**.
 
 ### Supported effects
 
-- **Player combat runes** — Blunt Force (`BigStrengthRune`), Bone Guard, Burning Interest, Can't Touch This, Clown College, Core Overload, Corrupted Branch, Deviant Cognition, Explosion Art, Fan the Hammer, Forgotten Soul, Heavy Hitter, Infinite Loop, Summon Forth, Swift and Safe, Tap Dance, Tarot Cloth, and Ultimate Refresh.
+- **Player combat runes** — Back to Basics, Blunt Force (`BigStrengthRune`), Bone Guard, Burning Interest, Can't Touch This, Circle of Death, Clown College, Core Overload, Corpse Explosion, Corrupted Branch, Deviant Cognition, Draw Your Sword, Explosion Art, Fan the Hammer, Forgotten Soul, Furious Glare, Hasty Scribble, Heavy Hitter, Infinite Loop, Master of Duality, Precision Cognition, Shrink Ray, Summon Forth, Swift and Safe, Tap Dance, Tarot Cloth, Ultimate Refresh, Upgrade: Grand Finale, Upgrade: Misery, and Upgrade: Oblivion.
 - **Player runes that resolve before the first combat decision** — Badge Brothers, Beginning and End, Easy Does It, Forbidden Grimoire, Ghost Form, Hard Bones, Keystone Hunter, Monarch's Gaze, Overlord Blood Armor, Startup Routine, Super Brain, Swordsmanship, Symphony of War, Thornmail, Unmovable Mountain, and Wizardly Thinking.
-- **Player runes that affect rewards, the loadout, or other room interactions** — Attack-Defense Unity, Barbarian Way, Careful Selection, Dice Maniac, Donation, Double Vision, Extreme Speed, Godslayer, Gold Card Customer, Good Luck, Hattrick, Hundred Refinements, Jinlian's Box, Mirror Reflection, Mobile Home, Nonupeipe's Generosity, Orobas's Blessing, Portable Sleeping Bag, Prismatic Egg, Stats!, Stats on Stats!, Stats on Stats on Stats!, Stoke, and Vaku's Mockery.
-- **Player Upgrade Reaper Form** — the solver imports the Reaper Form powers and card piles after the first-turn auto-play.
-- **Player forgers with simulated combat callbacks** — Block Forger and Stars Forger (Silver and Gold).
+- **Player runes that affect rewards, the loadout, or other room interactions** — Attack-Defense Unity, Barbarian Way, Careful Selection, Dice Maniac, Donation, Double Vision, Extreme Speed, Godslayer, Gold Card Customer, Good Luck, Hattrick, Hundred Refinements, Jinlian's Box, Mirror Reflection, Mobile Home, Nonupeipe's Generosity, Orobas's Blessing, Portable Sleeping Bag, Prismatic Egg, Ribbit?, Stats!, Stats on Stats!, Stats on Stats on Stats!, Stoke, and Vaku's Mockery.
+- **Player Solid Time** — the solver captures combat after native first-turn playback of stored Powers. HextechRunes handles removing and storing played Powers from the permanent deck.
+- **Player Upgrade: Echo Form and Upgrade: Reaper Form** — the solver imports the resulting powers and card piles after native first-turn autoplay.
+- **Player forgers with simulated combat callbacks** — Block Forger, Stars Forger (Silver and Gold), and Vigor Forger.
 - **Player forgers that resolve by combat entry** — Arrow, Artifact (Gold and Prismatic), Buffer, Constitution, Dark Embrace, Dexterity, Disaster, Echo, Fireworks, Flesh, Focus (Gold and Prismatic), Juggernaut, Noxious Fumes, Plating (Silver and Gold), Pocket, Recovery (Silver), Regen, Ritual, Shrink, Slippery, Strength, Thorns, Venom, and Void.
 - **Player forgers that resolve at acquisition or rewards** — Ballast, Embers, Fortune, Glam, Life (Silver and Gold), Momentum, Scissors (Silver and Gold), Souls Power, Swift, and Upgrade (Silver and Gold).
-- **Enemy Hexes** — All Hail the King, Archmage, Blood Pact, Blunt Force (`BigStrength`), Can't Touch This, Cerberus, Compensation, Divine Intervention, Escape Plan, Fan the Hammer, Final Form, First Aid Kit, Forgotten Soul, Frost Wraith, Giant Slayer, Heavy Hitter, I Grip, I Hunger, Jeweled Gauntlet, Judicator, Mikael's Blessing, Mind Over Matter, Mirror Reflection, Omni Dragon Soul, Pandora's Box, Protective Veil, Something for Nothing, Stats on Stats on Stats, Sturdy, Upgrade: Inklet, and Upgrade: Lagavulin Matriarch.
+- **Enemy Hexes** — All Hail the King, Archmage, Astral Body, Blood Pact, Blunt Force (`BigStrength`), Can't Touch This, Cerberus, Compensation, Corrupted Branch, Divine Intervention, Escape Plan, Fan the Hammer, Final Form, First Aid Kit, Forgotten Soul, Frost Wraith, Giant Slayer, Golden Spatula, Hand of Baron, Heavy Hitter, I Grip, I Hunger, I Look Closely, Jeweled Gauntlet, Judicator, Mikael's Blessing, Mind Over Matter, Mirror Reflection, Near-Death Feast, Omni Dragon Soul, Pandora's Box, Porcupine, Protective Veil, Protein Shake, Reforged Helmet, Something for Nothing, Stats on Stats on Stats, Sturdy, Tormentor, Upgrade: Ancient Statue, Upgrade: Ceremonial Beast, Upgrade: Corrupt Heart, Upgrade: Fossil Stalker, Upgrade: Infested Prism, Upgrade: Inklet, Upgrade: Lagavulin Matriarch, Upgrade: Myte, Upgrade: Phantasmal Gardener, Upgrade: Phrog Parasite, Upgrade: Queen, Upgrade: Spiny Toad, and Upgrade: Test Subject.
 
 All active Hextech effects must be supported for a fight to be solved. CombatSolver can handle turn setup choices in supported fights. For other effects, continue the fight manually.
-Test Subject fights with Stats on Stats on Stats require manual play until phase-transition scaling is supported.
 Mikael's Blessing can require manual play when a debuff has an unported removal callback.
 
 The 0.2.29 additions reuse the allowlist and CombatSolver's live importer. The game awaits `BeforeCombatStart` before either a turn-one setup capture or a play-phase capture. The importer reads the resulting HP, Block, power stacks, slots, card piles, and enchantments. Later actions use CombatSolver's vanilla mechanics. Reward and pickup effects still run in the game, and each resulting forger or other model goes through the existing compatibility checks. Pocket Forger is subject to CombatSolver's 12-potion-slot limit.
 
 Effects that still require work include the following.
 
-- **Repeating turn callbacks** — Vigor, Gold Recovery, and Hourglass act in `AfterPlayerTurnStartEarly`. Summon acts in `AfterPlayerTurnStart`, Aim and Stretch in `AfterSideTurnStart`, and Energy in `AfterEnergyResetLate`. Draw modifies each hand draw. These effects change later simulated turns.
+- **Repeating turn callbacks** — Gold Recovery and Hourglass act in `AfterPlayerTurnStartEarly`. Summon acts in `AfterPlayerTurnStart`, Aim and Stretch in `AfterSideTurnStart`, and Energy in `AfterEnergyResetLate`. Draw modifies each hand draw. These effects change later simulated turns.
 - **First-turn setup** — Prepared changes the initial draw. Orb, Orb Slot, and Forging act in `AfterSideTurnStart`, while Necrobinder summons in `AfterPlayerTurnStart`. These can run after a setup root has already been captured. Other Upgrade Form runes need the corresponding `AfterPlayerTurnStartLate` auto-play reviewed against the early-capture path.
 - **Ongoing modifiers and custom content** — Percentage HP forgers change later max-HP commands through the Hextech scaling patch. Attack and Protection forgers change damage, Block, or healing during play. Catalyst and Blade Waltz grant Hextech cards at pickup, and Spiral applies a Hextech enchantment. Their resulting models or callbacks need simulation.
 
@@ -52,6 +52,54 @@ In 0.2.39, enemy First Aid Kit multiplies enemy Block and healing by 1.25 before
 In 0.2.40, Clown College imports Trick Magic and simulates its draw, Buffer, and next-Attack replay. Enemy Mind Over Matter already raises the cost of the first drawn card when eligible. Enemy Fan the Hammer retains its queued-move simulation and stable combat-ID comparison. A live Axebots fight successfully played Trick Magic and continued through its next Attack. Broader coverage is pending.
 
 In 0.2.41, the Fan the Hammer continuation stamp omits queued moves for enemies that left the roster. This corrects the turn-four Axebots replan after Stock replaced the original Axebot. Live regression verification is pending.
+
+In 0.2.42, Master of Duality imports its opening stats and adds current Dexterity to powered attack damage and current Strength to powered Block. Enemy Upgrade: Queen adds Chains of Binding at enemy-side start on even rounds, up to three stacks per living player-side creature. Enemy I Grip already tracks manual plays across the fight. Live combat verification is pending for the new effects.
+
+In 0.2.43, Furious Glare grants Strength based on the Vulnerable stacks the player successfully applies to enemies. Enemy Golden Spatula boosts damage and max HP by its tier multiplier and halves enemy Block and healing. Opening HP imports from the game, and the solver applies the multiplier to newly spawned enemies. Live combat verification is pending.
+
+In 0.2.44, enemy Protein Shake converts modified Block into healing and grants any unconverted Block. Skulking Colony's delayed healing Block pays out at player-side start without converting again. Player Dice Maniac already runs through the native victory reward path. Enemy Something for Nothing already sends effective-zero-cost plays to Exhaust. Live combat verification is pending for Protein Shake.
+
+In 0.2.45, Corpse Explosion applies Poison equal to a defeated enemy's max HP to the other hittable enemies. Deaths that prevent removal, including boss phase transitions, skip the trigger. Enemy Upgrade: Phrog Parasite puts a vanilla Infection on top of the player's discard pile when enemy damage gets through and the player survives. Live combat verification is pending.
+
+In 0.2.46, Vigor Forger grants Vigor during simulated player-turn setup, including the opening turn. Previously, a fight with this forger fell back to native setup and left Gambling Chip's choice outside the solver. Live verification of the choice is pending.
+
+In 0.2.65, Circle of Death deals blockable unpowered damage equal to Block or healing gained and uses the captured target-roll ordinal. Enemy Porcupine counts unblocked hits across turns and grants tiered temporary Thorns every fourth hit in single-player. Enemy Mirror Reflection already copies the first manual play of each basic Strike or Defend to the top of discard. Live combat verification is pending.
+
+In 0.2.64, player Hasty Scribble makes one extra draw request during late player turn setup to fill the hand to the native hand limit. The draw follows the usual prevention and shuffle rules. Live combat verification is pending.
+
+In 0.2.63, Precision Cognition grants 2 Focus during the normal player turn-start relic pass. Enemy Corrupted Branch picks a vanilla Status after each player card exhaust and inserts it randomly into discard using the live ordinal and shuffle RNG. Live combat verification is pending.
+
+In 0.2.62, player Ribbit? replaces basic Strike and Defend pairs at acquisition with vanilla Wah Cho Ki cards, which the solver already imports. Enemy Tormentor applies one Burn to the player after each of the first three qualifying debuffs per enemy between player turn starts. Enemy Blood Pact continues to grant temporary Strength on the first two unblocked hits. Live combat verification is pending.
+
+In 0.2.61, Back to Basics boosts the player’s damage against enemies, Block, and healing by 40%. It blocks manual plays with an effective energy cost of 3 or more, with exceptions for X-cost cards and autoplay. Enemy Upgrade: Ceremonial Beast grants 1/2/3 Strength after a surviving enemy executes an attack move. Live combat verification is pending.
+
+In 0.2.60, Upgrade: Spiny Toad grants enemies 1/3/5 temporary Thorns on even rounds and removes the actual gain before the player turn ends. Upgrade: Ancient Statue applies 3/5/8 temporary Slow after each player card play, including replays and autoplay. Slow lasts until the next round starts and adds to Frost Wraith Slow. Live combat verification is pending.
+
+In 0.2.59, Test Subject uses vanilla phase HP and powers on respawn in build 0.114.0. The respawn does not invoke the HextechRunes callback that reapplies opening hexes. The live turn-3 export showed one Painful Stabs and no Enrage after the first respawn. Post-fix combat verification is pending.
+
+In 0.2.58, Upgrade: Echo Form resolves in native opening setup before capture. Enemy I Look Closely prevents the first 0/1/2 extra draw requests per turn by tier, excluding the normal hand draw and opening setup. Live combat verification is pending.
+
+In 0.2.57, player Draw Your Sword replaces each orb Evoke effect with 2 Focus and converts received Focus changes into equal Strength and Dexterity. Orb passives and Evoke queue handling keep their normal behavior. Live combat verification is pending.
+
+In 0.2.56, the search and live validation paths compare the same Near-Death Feast counters. This fixes the stale-result discard seen in the Nibbits export when combat state had stayed the same. Live verification of the fix is pending.
+
+In 0.2.55, enemy Near-Death Feast tracks negative HP debt while the enemy remains at 1 internal HP. The solver matches the tiered death threshold, grants Strength for new debt, blocks healing and Block gains while dying, and clears debt on execution and revival. Live combat verification is pending.
+
+In 0.2.54, Upgrade: Test Subject imports opening Painful Stabs and Enrage. Live combat verification is pending.
+
+In 0.2.53, Upgrade: Misery reapplies positive debuff stacks after Misery when its target is the only hittable enemy. Astral Body reduces enemy damage by 10% and applies tiered max HP scaling to simulated spawns. Upgrade: Fossil Stalker imports opening Suck. Live combat verification is pending.
+
+In 0.2.52, player Fan the Hammer applies its damage multiplier only to powered damage dealt by the player. Osty retains full damage on repeated Unleash plays. This addresses the Hunter Killer HP mismatch. Live combat verification is pending.
+
+In 0.2.51, Hand of Baron and Omni Dragon Soul apply their start-of-turn debuffs to the player in single-player combat. Applying them to Osty in simulation caused two continuation mismatches in the Thieving Hopper fight. Live verification of the targeting fix is pending.
+
+In 0.2.50, Upgrade: Oblivion keeps player-applied Oblivion active across turns. Enemy Hand of Baron adds 2 Shrink at player-side turn start and boosts enemy damage by 5/10/15% by tier. Enemy Reforged Helmet cancels negative Strength applications to enemies before Artifact can be spent. Live combat verification is pending.
+
+In 0.2.49, Solid Time uses native opening setup when stored Powers are present, including when setup presents a card choice. Upgrade: Corrupt Heart deals 1/1/2 blockable, unpowered damage after the first play in a manual card play series. Live combat verification is pending.
+
+In 0.2.48, Upgrade: Grand Finale lets the solver play Grand Finale with cards in the draw pile while using its vanilla all-enemy damage. Upgrade: Infested Prism imports the opening player debuff and simulates taint on new Skills and Tainted stacks after playing afflicted cards. The card affliction reflects both the hex and active native Vital Spark. Live combat verification is pending.
+
+In 0.2.47, Shrink Ray applies Shrink after unblocked damage credited to the rune holder. Upgrade: Phantasmal Gardener imports opening Skittish stacks. Upgrade: Myte adds tiered Toxic cards to the top of the player's hand at player-side start. A full hand redirects them to the top of discard. Live combat verification is pending.
 
 ## Historical 0.1.0 release
 

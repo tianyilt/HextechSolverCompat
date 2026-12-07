@@ -47,9 +47,11 @@ internal static partial class HotKernelBridge
         }
     }
 
-    private static void PlanEnemyRepeat(ref CombatHotState s, HotRules rules, int enemySlot, out short __state)
+    private static void PlanEnemyRepeat(ref CombatHotState s, HotRules rules, int enemySlot,
+        out (short RepeatNode, int CeremonialStrength) __state)
     {
-        __state = -1;
+        CaptureCeremonialMove(ref s, rules, enemySlot, out int ceremonialStrength);
+        __state = (-1, ceremonialStrength);
         if (_repeatingEnemyMove || (uint)enemySlot >= (uint)s.EnemyCount
             || !CapturedRules.TryGetValue(rules.RulesSnapshot, out CombatEffects? effects)
             || effects.JeweledGauntlet is not { } effect)
@@ -73,7 +75,7 @@ internal static partial class HotKernelBridge
             "|", enemy.Vital.CombatId.ToString(CultureInfo.InvariantCulture),
             "|", s.RoundNumber.ToString(CultureInfo.InvariantCulture), "|", moveId);
         if (roll < effect.Chance)
-            __state = node;
+            __state.RepeatNode = node;
     }
 
     private static bool CanRepeatEnemyMove(ref CombatHotState s, int enemySlot)
@@ -84,13 +86,14 @@ internal static partial class HotKernelBridge
     }
 
     private static void RepeatEnemyMove(ref CombatHotState s, ref HotColdSidecar? cold, HotRules rules,
-        HotExecScratch scratch, int enemySlot, short __state)
+        HotExecScratch scratch, int enemySlot, (short RepeatNode, int CeremonialStrength) __state)
     {
+        GrantCeremonialStrength(ref s, ref cold, rules, scratch, enemySlot, __state.CeremonialStrength);
         if (_repeatingEnemyMove)
             return;
 
-        if (__state >= 0 && !scratch.NeedsChoice && enemySlot < s.EnemyCount
-            && s.Enemies[enemySlot].CurrentMoveNode == __state && s.Enemies[enemySlot].SteamPhase == 0
+        if (__state.RepeatNode >= 0 && !scratch.NeedsChoice && enemySlot < s.EnemyCount
+            && s.Enemies[enemySlot].CurrentMoveNode == __state.RepeatNode && s.Enemies[enemySlot].SteamPhase == 0
             && CanRepeatEnemyMove(ref s, enemySlot))
         {
             _repeatingEnemyMove = true;
@@ -105,5 +108,34 @@ internal static partial class HotKernelBridge
         }
 
         ExecuteEnemyFanFollowUp(ref s, ref cold, rules, scratch, enemySlot);
+    }
+
+    private static void CaptureCeremonialMove(ref CombatHotState s, HotRules rules, int enemySlot, out int __state)
+    {
+        __state = 0;
+        if ((uint)enemySlot >= s.EnemyCount
+            || !CapturedRules.TryGetValue(rules.RulesSnapshot, out CombatEffects? effects)
+            || effects.Powers.CeremonialStrength <= 0)
+            return;
+
+        ref HotEnemy enemy = ref s.Enemies[enemySlot];
+        if ((enemy.Vital.Flags & HotCreatureFlags.Alive) == 0)
+            return;
+        var machine = rules.GetMonsterMachine(enemy.MonsterDefId);
+        if (machine != null && (uint)enemy.CurrentMoveNode < machine.Nodes.Length
+            && machine.Nodes[enemy.CurrentMoveNode].Attacks.Length > 0)
+            __state = effects.Powers.CeremonialStrength;
+    }
+
+    private static void GrantCeremonialStrength(ref CombatHotState s, ref HotColdSidecar? cold, HotRules rules,
+        HotExecScratch scratch, int enemySlot, int __state)
+    {
+        const HotCreatureFlags present = HotCreatureFlags.Alive | HotCreatureFlags.ActiveInRoster;
+        if (__state <= 0 || scratch.NeedsChoice || (uint)enemySlot >= s.EnemyCount
+            || (s.Enemies[enemySlot].Vital.Flags & present) != present)
+            return;
+
+        byte target = (byte)(3 + enemySlot);
+        HotCombatEngine.ApplyPowerById(ref s, ref cold, rules, scratch, target, target, HotPowerId.StrengthPower, __state);
     }
 }
