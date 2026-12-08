@@ -143,7 +143,7 @@ internal static partial class HotKernelBridge
             && args.CardDefId > 0 && args.CardDefId < rules.Cards.Length
             && rules.Cards[args.CardDefId].Type != CardType.Status
             && (uint)args.CardIdx < (uint)s.TotalCardCount
-            && (s.Cards[args.CardIdx].LocalKeywordsMask & HotCardKeywordMask.Exhaust) != 0
+            && (GetCorrosiveWavePlayKeywords(ref s.Cards[args.CardIdx], rules) & HotCardKeywordMask.Exhaust) != 0
             && CapturedRules.TryGetValue(rules.RulesSnapshot, out CombatEffects? effects)
             && effects.ForgottenSoulEntry is { } entry && activeRelicIdx < rules.ActiveRelics.Length
             && rules.Relics[rules.ActiveRelics[activeRelicIdx].RelicDefId].Entry == entry)

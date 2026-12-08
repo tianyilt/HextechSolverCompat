@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <AssemblyName>HextechSolverCompat</AssemblyName>
-    <Version>0.2.65</Version>
+    <Version>0.2.93</Version>
     <EnableDefaultItems>false</EnableDefaultItems>
     <SteamAppsDir Condition="'$(SteamAppsDir)' == '' and '$(OS)' == 'Windows_NT'">$(MSBuildProgramFiles32)/Steam/steamapps</SteamAppsDir>
     <GameDataDir Condition="'$(GameDataDir)' == '' and '$(OS)' == 'Windows_NT'">$(SteamAppsDir)/common/Slay the Spire 2/data_sts2_windows_x86_64</GameDataDir>

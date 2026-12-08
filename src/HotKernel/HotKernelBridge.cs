@@ -72,6 +72,18 @@ internal static partial class HotKernelBridge
         Tormentor = 562949953421312,
         CorruptedBranch = 1125899906842624,
         Porcupine = 2251799813685248,
+        MiserableFate = 1UL << 52,
+        Enlightenment = 1UL << 53,
+        SingularityAI = 1UL << 54,
+        Byrdonis = 1UL << 55,
+        BrutalForce = 1UL << 56,
+        Repulsor = 1UL << 57,
+        StatsOnStats = 1UL << 58,
+        TungstenRod = 1UL << 59,
+        ManipulateReality = 1UL << 60,
+        TwiceThrice = 1UL << 61,
+        Goldrend = 1UL << 62,
+        EndlessRotation = 1UL << 63,
     }
 
     private sealed record SwiftAndSafeEffect(string Entry, short CardsNeeded, short Artifact);
@@ -111,6 +123,7 @@ internal static partial class HotKernelBridge
         Patch(harmony, typeof(HotRootBuilder), "CaptureLiveRelicState", postfix: nameof(CaptureSwiftAndSafe));
         Patch(harmony, typeof(HotRelics), nameof(HotRelics.DispatchRelicHook), prefix: nameof(DispatchSwiftAndSafe));
         InstallAdditionalEffects(harmony);
+        Patch(harmony, typeof(HotCombatEngine), nameof(HotCombatEngine.GainEnergy), prefix: nameof(DeferSpinToWinEnergy));
         InstallSoulAndEnemyEffects(harmony);
         InstallPowerEffects(harmony);
         InstallBackToBasics(harmony);
@@ -119,8 +132,16 @@ internal static partial class HotKernelBridge
         InstallDrawYourSword(harmony);
         InstallTormentor(harmony);
         InstallPrecisionCognition(harmony);
+        InstallPartingShot(harmony);
+        InstallEnlightenment(harmony);
+        InstallManipulateReality(harmony);
+        InstallNightmare(harmony);
+        InstallDuffsVintage(harmony);
+        InstallCorrosiveWaveUpgrade(harmony);
+        InstallJackpotUpgrade(harmony);
+        Patch(harmony, typeof(HotCombatEngine), "PreviewDamageCap", postfix: nameof(ApplyEnemyTungstenRod));
         Patch(harmony, typeof(HotCombatEngine), nameof(HotCombatEngine.DispatchPlayerTurnStartHooks),
-            postfix: nameof(ApplyHastyScribble));
+            postfix: nameof(ApplyLatePlayerTurnStartEffects));
         _ready = true;
     }
 
@@ -137,10 +158,10 @@ internal static partial class HotKernelBridge
 
     private static bool IsSupportedRelic(AbstractModel? model)
         => model is SwiftAndSafeRune or BigStrengthRune or HeavyHitterRune or TapDanceRune or ForgottenSoulRune
-            or BoneGuardRune or FanTheHammerRune or InfiniteLoopRune or DeviantCognitionRune or BurningInterestRune or ExplosionArtRune
-            or BlockForge or VigorForge or SummonForthRune or StarsForge or SilverStarsForge or CantTouchThisRune or CorruptedBranchRune
-            or UltimateRefreshRune or HastyScribbleRune or PrecisionCognitionRune or DrawYourSwordRune or CoreOverloadRune or VoltaicUpgradeRune or TarotClothRune or ClownCollegeRune
-            or BackToBasicsRune or CircleOfDeathRune or MasterOfDualityRune or FuriousGlareRune or CorpseExplosionRune or ShrinkRayRune or GrandFinaleUpgradeRune or OblivionUpgradeRune or MiseryUpgradeRune
+            or BoneGuardRune or FanTheHammerRune or InfiniteLoopRune or EurekaRune or DeviantCognitionRune or BurningInterestRune or ExplosionArtRune
+            or BlockForge or PreparedForge or VigorForge or SummonForthRune or StarsForge or SilverStarsForge or CantTouchThisRune or CorruptedBranchRune
+            or UltimateRefreshRune or HastyScribbleRune or PrecisionCognitionRune or DrawYourSwordRune or CoreOverloadRune or VoltaicUpgradeRune or TarotClothRune or ClownCollegeRune or MixedFeelingsRune or ViolentChordUpgradeRune
+            or BackToBasicsRune or CircleOfDeathRune or PartingShotRune or MasterOfDualityRune or FuriousGlareRune or CorpseExplosionRune or ShrinkRayRune or GrandFinaleUpgradeRune or SkyDrillUpgradeRune or VenerateUpgradeRune or GalacticGiftRune or RallyingCallRune or CorrosiveWaveUpgradeRune or JackpotUpgradeRune or OblivionUpgradeRune or MiseryUpgradeRune
             // Combat entry and BeforeCombatStart effects are already in the live root, even at turn-one setup.
             or BadgeBrothersRune or BeginningAndEndRune or EasyDoesItRune or ForbiddenGrimoireRune or GhostFormRune
             or HardBonesRune or KeystoneHunterRune or MonarchsGazeRune or OverlordBloodArmorRune or StartupRoutineRune
@@ -152,7 +173,7 @@ internal static partial class HotKernelBridge
             or RegenForge or RitualForge or ShrinkForge or SilverPlatingForge or SilverRecoveryForge or SlipperyForge
             or StrengthForge or ThornsForge or VenomForge or VoidForge
             // Stored powers and Reaper Form use native first-turn setup before capture.
-            or EchoFormUpgradeRune or ReaperFormUpgradeRune or SolidTimeRune
+            or EchoFormUpgradeRune or MythicFormUpgradeRune or ReaperFormUpgradeRune or SolidTimeRune
             // Acquisition and room rewards leave their resulting models and values in live state.
             or EmbersForge or FortuneForge or GlamForge or GoldLifeForge or GoldScissorsForge or GoldUpgradeForge
             or LifeForge or MomentumForge or ScissorsForge or SoulsPowerForge or SteadyForge or SwiftForge or UpgradeForge
@@ -160,7 +181,7 @@ internal static partial class HotKernelBridge
             or CarefulSelectionRune or GodslayerRune or GoldCardCustomerRune or GoodLuckRune or HattrickRune
             or HundredRefinementsRune or JinlianBoxRune or MirrorReflectionRune or MobileHomeRune
             or NonupeipeGenerosityRune or OrobasBlessingRune or PortableSleepingBagRune
-            or PrismaticEggRune or RibbitRune or StatsRune or StatsOnStatsRune or StatsOnStatsOnStatsRune or StokeRune or VakuuMockeryRune;
+            or PrismaticEggRune or CrossOrbRune or RedEnvelopeRune or MindOverMatterRune or ReforgedHelmetRune or DuffsVintageRune or UpgradeRune or NightmareRune or WatchOutGrapefruitRune or RibbitRune or StatsRune or StatsOnStatsRune or StatsOnStatsOnStatsRune or StokeRune or VakuuMockeryRune;
 
     private static bool IsHextechModel(AbstractModel? model)
         => model?.GetType().Assembly == typeof(ModEntry).Assembly;
@@ -196,6 +217,12 @@ internal static partial class HotKernelBridge
         Player owner = state.Players[0];
         var powers = new PowerEffects(PersistentOblivion: owner.GetRelic<OblivionUpgradeRune>() != null,
             GrandFinale: owner.GetRelic<GrandFinaleUpgradeRune>() != null,
+            JackpotUpgrade: owner.GetRelic<JackpotUpgradeRune>() != null,
+            CorrosiveWaveUpgrade: owner.GetRelic<CorrosiveWaveUpgradeRune>() is { IsMelted: false },
+            Nightmare: owner.GetRelic<NightmareRune>() != null,
+            ViolentChordEntry: HextechPlayerContextHelper.IsFoolPlayer(owner)
+                ? owner.GetRelic<ViolentChordUpgradeRune>()?.Id.Entry : null,
+            HeavenlyDrillEntry: owner.GetRelic<SkyDrillUpgradeRune>()?.Id.Entry,
             TrickMagic:
             owner.GetRelic<ClownCollegeRune>() != null
             || owner.PlayerCombatState?.AllCards.Any(card => card is TrickMagicCard) == true
@@ -211,6 +238,19 @@ internal static partial class HotKernelBridge
                     MonsterHexKind.Judicator => EnemyEffects.Judicator,
                     MonsterHexKind.GiantSlayer => EnemyEffects.GiantSlayer,
                     MonsterHexKind.MindOverMatter => EnemyEffects.MindOverMatter,
+                    MonsterHexKind.StatsOnStats => EnemyEffects.StatsOnStats,
+                    MonsterHexKind.TungstenRod => EnemyEffects.TungstenRod,
+                    MonsterHexKind.ManipulateReality => EnemyEffects.ManipulateReality,
+                    MonsterHexKind.TwiceThrice => EnemyEffects.TwiceThrice,
+                    MonsterHexKind.Goldrend => EnemyEffects.Goldrend,
+                    MonsterHexKind.ThievingHopper => EnemyEffects.None, // Captured as an enemy move extension.
+                    MonsterHexKind.ChargeUp => EnemyEffects.None, // Captured as a power reaction.
+                    MonsterHexKind.SpinToWin => EnemyEffects.None, // Captured as a resource modifier.
+                    MonsterHexKind.HauntedShip => EnemyEffects.None, // Opening Dazed cards are already in the live piles.
+                    MonsterHexKind.Goliath or MonsterHexKind.LeafSlime or MonsterHexKind.UnmovableMountain
+                        or MonsterHexKind.ScrollOfBiting or MonsterHexKind.Aeonglass
+                        or MonsterHexKind.TanksShield or MonsterHexKind.MountainSoul or MonsterHexKind.Nightstalking => EnemyEffects.None, // Captured separately.
+                    MonsterHexKind.EndlessRotation => EnemyEffects.EndlessRotation,
                     MonsterHexKind.StatsOnStatsOnStats => EnemyEffects.StatsOnStatsOnStats,
                     MonsterHexKind.MikaelsBlessing => EnemyEffects.MikaelsBlessing,
                     MonsterHexKind.HailToTheKing => EnemyEffects.HailToTheKing,
@@ -258,6 +298,13 @@ internal static partial class HotKernelBridge
                     MonsterHexKind.Tormentor => EnemyEffects.Tormentor,
                     MonsterHexKind.CorruptedBranch => EnemyEffects.CorruptedBranch,
                     MonsterHexKind.Porcupine => EnemyEffects.Porcupine,
+                    MonsterHexKind.MiserableFate => EnemyEffects.MiserableFate,
+                    MonsterHexKind.Enlightenment => EnemyEffects.Enlightenment,
+                    MonsterHexKind.SingularityAI => EnemyEffects.SingularityAI,
+                    // Native setup applies vanilla Territorial before the first solver root.
+                    MonsterHexKind.Byrdonis => EnemyEffects.Byrdonis,
+                    MonsterHexKind.BrutalForce => EnemyEffects.BrutalForce,
+                    MonsterHexKind.Repulsor => EnemyEffects.Repulsor,
                     _ => throw Unsupported($"enemy Hex {hex}"),
                 };
             }
@@ -265,6 +312,53 @@ internal static partial class HotKernelBridge
             if ((effects & EnemyEffects.Judicator) != 0)
                 judicatorBonus = new HextechEnemyHexContext(modifier).TierValue(MonsterHexKind.Judicator, 0.10m, 0.20m, 0.30m);
             var context = new HextechEnemyHexContext(modifier);
+            if ((effects & EnemyEffects.MiserableFate) != 0)
+                powers = powers with { MiserableFateDivisor = context.TierValue(MonsterHexKind.MiserableFate, 4, 3, 2) };
+            if ((effects & EnemyEffects.SingularityAI) != 0
+                && context.TierValue(MonsterHexKind.SingularityAI, 0, 1, 2) is > 0 and var statusCount)
+                powers = powers with { SingularityAI = CaptureSingularityAI(owner, statusCount) };
+            if (modifier.HasActiveMonsterHex(MonsterHexKind.ThievingHopper) && modifier.RunState is { } hopperRun)
+                powers = powers with { Hopper = new([hopperRun.Rng.StringSeed, "|act:", hopperRun.CurrentActIndex.ToString(),
+                    "|floor:", hopperRun.TotalFloor.ToString()], state.Enemies
+                    .Where(enemy => enemy.Monster?.NextMove?.Intents.Any(intent => intent is ThievingHopperTheftIntent) == true)
+                    .Select(enemy => enemy.CombatId!.Value).ToHashSet()) };
+            if (modifier.HasActiveMonsterHex(MonsterHexKind.ChargeUp))
+                powers = powers with { EnemyChargeUp = true };
+            if (modifier.HasActiveMonsterHex(MonsterHexKind.SpinToWin) && owner.GetRelic<SpinToWinRune>() == null)
+                powers = powers with { EnemySpinToWin = true };
+            if (modifier.HasActiveMonsterHex(MonsterHexKind.Nightstalking))
+            {
+                var draws = modifier.CombatTracking.NightstalkingPlayerCardsDrawnThisCombat;
+                int count = draws.TryGetValue(HextechEnemyDrawProgress.TeamCountKey, out int total) ? total : draws.Values.Sum();
+                powers = powers with { NightstalkingDraws = count % NightstalkingEnemyHex.CardsPerSlippery };
+            }
+            if (modifier.HasActiveMonsterHex(MonsterHexKind.TanksShield))
+                powers = powers with { TanksShieldBlock = context.TierValue(MonsterHexKind.TanksShield, 1, 2, 3) };
+            if (modifier.HasActiveMonsterHex(MonsterHexKind.MountainSoul))
+                powers = powers with { MountainSoul = true };
+            if (modifier.HasActiveMonsterHex(MonsterHexKind.ScrollOfBiting))
+                powers = powers with { ScrollOfBiting = true };
+            if (modifier.HasActiveMonsterHex(MonsterHexKind.Aeonglass))
+                powers = powers with { AeonglassWithers = context.TierValue(MonsterHexKind.Aeonglass, 0, 1, 1) };
+            if (modifier.HasActiveMonsterHex(MonsterHexKind.UnmovableMountain))
+                powers = powers with { MountainBlockPercent = context.TierValue(MonsterHexKind.UnmovableMountain, 0.06m, 0.08m, 0.10m) };
+            if (modifier.HasActiveMonsterHex(MonsterHexKind.LeafSlime))
+                powers = powers with
+                {
+                    LeafSlimeInterval = context.TierValue(MonsterHexKind.LeafSlime, 3, 2, 1),
+                    LeafSlimeConsumed = HextechCombatProcTracker.GetGlobalProcsInCombat(modifier.CombatTracking,
+                        $"round-once:{MonsterHexKind.LeafSlime}:{state.RoundNumber}") > 0,
+                };
+            if (modifier.HasActiveMonsterHex(MonsterHexKind.Goliath))
+                powers = powers with
+                {
+                    GoliathHpMultiplier = 1m + context.TierValue(MonsterHexKind.Goliath, 0.20m, 0.30m, 0.40m),
+                    GoliathSustainMultiplier = 1m + context.TierValue(MonsterHexKind.Goliath, 0.15m, 0.20m, 0.25m),
+                };
+            if ((effects & EnemyEffects.Goldrend) != 0)
+                powers = powers with { GoldrendDamageMultiplier = 1m + context.TierValue(MonsterHexKind.Goldrend, 0.05m, 0.10m, 0.15m) };
+            if ((effects & EnemyEffects.Repulsor) != 0)
+                powers = powers with { RepulsorSlippery = context.TierValue(MonsterHexKind.Repulsor, 1, 2, 3) };
             if ((effects & EnemyEffects.Porcupine) != 0)
                 powers = powers with { PorcupineThorns = context.TierValue(MonsterHexKind.Porcupine, 1, 2, 3) };
             if ((effects & EnemyEffects.CorruptedBranch) != 0)
@@ -385,8 +479,12 @@ internal static partial class HotKernelBridge
                     context.TierValue(MonsterHexKind.OmniDragonSoul, 0, 1, 2),
                     run.Rng.StringSeed, run.CurrentActIndex, run.TotalFloor);
             }
+            if ((effects & EnemyEffects.StatsOnStats) != 0)
+                statsMultiplier *= EnemyAttributeBoostValues.GetMultiplier(MonsterHexKind.StatsOnStats, context);
+            if ((effects & EnemyEffects.TungstenRod) != 0)
+                powers = powers with { TungstenRodReduction = context.TierValue(MonsterHexKind.TungstenRod, 1, 2, 3) };
             if ((effects & EnemyEffects.StatsOnStatsOnStats) != 0)
-                statsMultiplier = EnemyAttributeBoostValues.GetMultiplier(MonsterHexKind.StatsOnStatsOnStats, context);
+                statsMultiplier *= EnemyAttributeBoostValues.GetMultiplier(MonsterHexKind.StatsOnStatsOnStats, context);
         }
 
         SwiftAndSafeEffect? swift = null;
@@ -435,6 +533,9 @@ internal static partial class HotKernelBridge
                 case MasterOfDualityRune:
                     powers = powers with { MasterOfDualityEntry = relic.Id.Entry };
                     break;
+                case PartingShotRune partingShot when !partingShot.IsMelted && HextechPlayerContextHelper.IsFoolPlayer(owner):
+                    powers = powers with { PartingShot = CapturePartingShot(owner, partingShot) };
+                    break;
                 case CircleOfDeathRune:
                     var circleRun = (MegaCrit.Sts2.Core.Runs.RunState)owner.RunState;
                     powers = powers with { CircleOfDeath = new CircleOfDeathEffect(relic.Id.Entry,
@@ -464,6 +565,10 @@ internal static partial class HotKernelBridge
                     if (powers.FuriousGlareEntry != null && powers.FuriousGlareStrength != strengthPerStack)
                         throw Unsupported("Furious Glare copies have different Strength amounts");
                     powers = powers with { FuriousGlareEntry = relic.Id.Entry, FuriousGlareStrength = strengthPerStack };
+                    break;
+                case MixedFeelingsRune when HextechPlayerContextHelper.IsFoolPlayer(owner):
+                    powers = powers with { MixedFeelingsEntry = relic.Id.Entry,
+                        MixedFeelingsJoyCount = relic.DynamicVars["Cards"].IntValue };
                     break;
                 case TarotClothRune when HextechPlayerContextHelper.IsFoolPlayer(state.Players[0]):
                     int tarotReplays = relic.DynamicVars["Replays"].IntValue;
@@ -521,6 +626,38 @@ internal static partial class HotKernelBridge
                     if (blockForge != null && blockForge != forgeEffect)
                         throw Unsupported("Block Forger copies have different Block amounts");
                     blockForge = forgeEffect;
+                    break;
+                case ReforgedHelmetRune:
+                    powers = powers with { PlayerReforgedHelmetCount = powers.PlayerReforgedHelmetCount + 1 };
+                    break;
+                case MindOverMatterRune:
+                    var generation = CaptureCorruptedBranch(owner, relic);
+                    powers = powers with { PlayerMindOverMatter = new MindOverMatterEffect(generation.Entry, generation.PlayerKey,
+                        generation.HashPrefix, generation.Pool, HextechStableRandom.CardPileKey(generation.Pool)) };
+                    break;
+                case GalacticGiftRune gift:
+                    powers = powers with { GalacticGift = new GalacticGiftEffect(gift.Id.Entry,
+                        gift.DynamicVars["StarsSpent"].IntValue, gift.DynamicVars.Stars.IntValue, gift.SavedStarsSpentThisCombat) };
+                    break;
+                case RallyingCallRune:
+                    powers = powers with { RallyingCallEntry = relic.Id.Entry };
+                    break;
+                case VenerateUpgradeRune:
+                    powers = powers with { VenerateUpgradeEntry = relic.Id.Entry };
+                    break;
+                case DuffsVintageRune vintage:
+                    powers = powers with { DuffsVintageEntry = vintage.Id.Entry,
+                        DuffsVintageReduction = vintage.DynamicVars["CostReduction"].IntValue };
+                    break;
+                case EurekaRune eureka:
+                    int energy = checked((int)decimal.Floor(owner.Relics.Count / eureka.DynamicVars["RelicsNeeded"].BaseValue));
+                    powers = powers with { EurekaEntry = eureka.Id.Entry, EurekaEnergy = energy };
+                    break;
+                case PreparedForge forge:
+                    int extraDraw = checked((int)(forge.DynamicVars.Cards.BaseValue * Math.Max(1, forge.SavedStackCount)));
+                    if (powers.PreparedForgeEntry != null && powers.PreparedForgeDraw != extraDraw)
+                        throw Unsupported("Prepared Forger copies have different draw amounts");
+                    powers = powers with { PreparedForgeEntry = forge.Id.Entry, PreparedForgeDraw = extraDraw };
                     break;
                 case VigorForge forge:
                     decimal vigor = forge.DynamicVars["VigorPower"].BaseValue * Math.Max(1, forge.SavedStackCount);
@@ -654,6 +791,7 @@ internal static partial class HotKernelBridge
         // Capture after native setup has finished applying the opening card effects.
         if (turn <= 1 && (player.GetRelic<ReaperFormUpgradeRune>() != null
             || player.GetRelic<EchoFormUpgradeRune>() != null
+            || player.GetRelic<MythicFormUpgradeRune>() != null
             || !string.IsNullOrWhiteSpace(player.GetRelic<SolidTimeRune>()?.SavedRemovedPowerCardsJson)))
         {
             task = null;
@@ -722,10 +860,11 @@ internal static partial class HotKernelBridge
             }
         }
 
-        if (effects.Enemy == EnemyEffects.None || dealerSlot < 3 || !dealerPresent)
+        if (dealerSlot < 3 || !dealerPresent || (effects.Enemy == EnemyEffects.None && effects.Powers.GoliathSustainMultiplier == 1m))
             return;
 
-        __result *= effects.StatsMultiplier * effects.Powers.GoldenSpatulaMultiplier * effects.Powers.BaronDamageMultiplier;
+        __result *= effects.StatsMultiplier * effects.Powers.GoldenSpatulaMultiplier * effects.Powers.BaronDamageMultiplier
+            * effects.Powers.GoldrendDamageMultiplier * effects.Powers.GoliathSustainMultiplier;
         if ((effects.Enemy & EnemyEffects.AstralBody) != 0)
             __result *= 0.9m;
         if ((effects.Enemy & EnemyEffects.BigStrength) != 0)
@@ -762,6 +901,13 @@ internal static partial class HotKernelBridge
                 text.Append(";hextech_astral_hp=").Append(effects.Powers.AstralHpMultiplier);
             if (effects.Powers.FossilSuck > 0)
                 text.Append(";hextech_fossil_suck=").Append(effects.Powers.FossilSuck);
+            if (effects.Powers.SingularityAI is { } singularity)
+                text.Append(";hextech_singularity_ai=").Append(singularity.Count).Append('/')
+                    .Append(singularity.PlayerKey).AppendJoin("", singularity.HashPrefix);
+            if (effects.Powers.PartingShot != null)
+                NormalizePartingShotFlight(text);
+            if (effects.Powers.MiserableFateDivisor > 0)
+                text.Append(";hextech_miserable_fate_divisor=").Append(effects.Powers.MiserableFateDivisor);
             if (effects.Powers.PorcupineThorns > 0)
                 text.Append(";hextech_porcupine_thorns=").Append(effects.Powers.PorcupineThorns);
             if (effects.Powers.HastyScribbleHandLimit > 0)
@@ -802,11 +948,58 @@ internal static partial class HotKernelBridge
                 text.Append(";hextech_gardener_percent=").Append(effects.Powers.GardenerPercent);
             if ((effects.Enemy & EnemyEffects.Myte) != 0)
                 text.Append(";hextech_myte_cards=").Append(effects.Powers.MyteCards);
+            if (effects.Powers.TanksShieldBlock > 0)
+                text.Append(";hextech_tanks_shield=").Append(effects.Powers.TanksShieldBlock);
+            if (effects.Powers.MountainSoul)
+                text.Append(";hextech_mountain_soul");
+            if (effects.Powers.JackpotUpgrade)
+                text.Append(";hextech_jackpot=1");
+            if (effects.Powers.CorrosiveWaveUpgrade)
+                text.Append(";hextech_corrosive_wave");
+            if (effects.Powers.ScrollOfBiting)
+                text.Append(";hextech_scroll_of_biting");
+            if (effects.Powers.AeonglassWithers is int withers)
+                text.Append(";hextech_aeonglass_withers=").Append(withers);
+            if (effects.Powers.MountainBlockPercent > 0m)
+                text.Append(";hextech_mountain_block=").Append(effects.Powers.MountainBlockPercent.ToString(CultureInfo.InvariantCulture));
+            if (effects.Powers.PlayerReforgedHelmetCount > 0)
+                text.Append(";hextech_player_reforged_helmet=").Append(effects.Powers.PlayerReforgedHelmetCount);
+            if (effects.Powers.EnemyChargeUp)
+                text.Append(";hextech_enemy_charge_up=1");
+            if (effects.Powers.EnemySpinToWin)
+                text.Append(";hextech_enemy_spin_to_win");
+            if (effects.Powers.RallyingCallEntry != null)
+                text.Append(";hextech_rallying_call");
+            if (effects.Powers.VenerateUpgradeEntry != null)
+                text.Append(";hextech_venerate_upgrade");
+            if (effects.Powers.DuffsVintageEntry != null)
+                text.Append(";hextech_duffs_vintage=").Append(effects.Powers.DuffsVintageReduction);
+            if (effects.Powers.EurekaEntry != null)
+                text.Append(";hextech_eureka=").Append(effects.Powers.EurekaEnergy);
+            if (effects.Powers.PreparedForgeEntry != null)
+                text.Append(";hextech_prepared_forge=").Append(effects.Powers.PreparedForgeDraw);
             if (effects.Powers.VigorForgeEntry != null)
                 text.Append(";hextech_vigor_forge=").Append(effects.Powers.VigorForgeAmount);
+            if (effects.Powers.ViolentChordEntry != null)
+                text.Append(";hextech_violent_chord");
+            if (effects.Powers.LeafSlimeInterval > 0)
+                text.Append(";hextech_leaf_slime_interval=").Append(effects.Powers.LeafSlimeInterval);
+            if (effects.Powers.MixedFeelingsEntry != null)
+                text.Append(";hextech_mixed_feelings=").Append(effects.Powers.MixedFeelingsJoyCount);
             if (effects.Powers.TarotCloth is { } tarot)
                 text.Append(";hextech_tarot_cloth_replays=").Append(tarot.Replays);
-            if ((effects.Enemy & (EnemyEffects.BloodPact | EnemyEffects.EscapePlan | EnemyEffects.Tormentor | EnemyEffects.Porcupine)) != 0)
+            if (effects.Powers.Nightmare)
+                text.Append(";hextech_nightmare");
+            if (effects.Powers.GoliathHpMultiplier != 1m)
+                text.Append(";hextech_goliath=").Append(effects.Powers.GoliathHpMultiplier.ToString(CultureInfo.InvariantCulture))
+                    .Append('/').Append(effects.Powers.GoliathSustainMultiplier.ToString(CultureInfo.InvariantCulture));
+            if (effects.Powers.GoldrendDamageMultiplier != 1m)
+                text.Append(";hextech_goldrend_damage=").Append(effects.Powers.GoldrendDamageMultiplier.ToString(CultureInfo.InvariantCulture));
+            if (effects.Powers.TungstenRodReduction > 0)
+                text.Append(";hextech_tungsten_rod=").Append(effects.Powers.TungstenRodReduction);
+            if (effects.Powers.RepulsorSlippery > 0)
+                text.Append(";hextech_repulsor_slippery=").Append(effects.Powers.RepulsorSlippery);
+            if (effects.Powers.EnemyDamageSlot >= 0)
                 NormalizeEnemyRosterCounters(text, EnemyDamageEntryPrefix, ";hextech_enemy_damage=");
             if (effects.Powers.ProteinShakeSlot >= 0)
                 NormalizeEnemyRosterCounters(text, ProteinShakeEntryPrefix, ";hextech_protein_shake_block=");
@@ -823,6 +1016,8 @@ internal static partial class HotKernelBridge
                 NormalizeEnemyFanContinuation(text);
                 text.Append(";hextech_enemy_fan_chance=").Append(enemyFan.Chance);
             }
+            if (effects.Powers.Hopper is not null)
+                NormalizeHopperContinuation(text);
             if (effects.Powers.CantTouchThis is { } buffer)
                 text.Append(";hextech_cant_touch_this=").Append(buffer.MinCost.ToString(CultureInfo.InvariantCulture))
                     .Append('/').Append(buffer.Buffer);

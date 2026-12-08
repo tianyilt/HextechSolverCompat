@@ -1,0 +1,74 @@
+using System.Reflection;
+using System.Runtime.CompilerServices;
+using CombatSolver.HotKernel;
+using HarmonyLib;
+using HextechRunes;
+
+namespace HextechSolverCompat;
+
+internal static partial class HotKernelBridge
+{
+    private static void InstallEnlightenment(Harmony harmony)
+    {
+        harmony.Patch(AccessTools.DeclaredMethod(typeof(HotCombatEngine), "GetEffectiveEnergyCost"),
+            postfix: new HarmonyMethod(typeof(HotKernelBridge), nameof(ApplyEnemyEnergyCostModifiers)),
+            transpiler: new HarmonyMethod(typeof(HotKernelBridge), nameof(ReplaceEnergyCostPowerIndexer)));
+    }
+
+    private static IEnumerable<CodeInstruction> ReplaceEnergyCostPowerIndexer(IEnumerable<CodeInstruction> instructions)
+    {
+        // The bundled MonoMod emitter cannot resolve ReadOnlySpan<T>.get_Item's required
+        // return modifier. Move the indexer call into ordinary compiled IL.
+        MethodInfo indexer = AccessTools.PropertyGetter(typeof(ReadOnlySpan<HotPower>), "Item");
+        MethodInfo readPower = AccessTools.DeclaredMethod(typeof(HotKernelBridge), nameof(ReadEnergyCostPower));
+        int replacements = 0;
+        foreach (CodeInstruction instruction in instructions)
+        {
+            if (instruction.Calls(indexer))
+            {
+                instruction.operand = readPower;
+                replacements++;
+            }
+            yield return instruction;
+        }
+
+        if (replacements != 1)
+            throw new InvalidOperationException("Could not locate the energy-cost power indexer.");
+    }
+
+    private static ref HotPower ReadEnergyCostPower(in ReadOnlySpan<HotPower> powers, int index)
+        => ref Unsafe.AsRef(in powers[index]);
+
+    private static void ApplyEnemyEnergyCostModifiers(in CombatHotState s, in HotCard card, HotRules rules, ref int __result)
+    {
+        if (card.BaseEnergyCost < 0 || (card.Flags & HotCardFlags.CostsX) != 0
+            || !CapturedRules.TryGetValue(rules.RulesSnapshot, out CombatEffects? effects))
+            return;
+
+        if (__result > 0 && effects.Powers.TwiceThriceSlot >= 0
+            && s.RelicStates[effects.Powers.TwiceThriceSlot].Current == 2
+            && rules.Cards[card.CardDefId].Type == MegaCrit.Sts2.Core.Entities.Cards.CardType.Attack
+            && HotCombatEngine.FindCardIndexByUid(in s, HotPileKind.Hand, card.CardUid) >= 0)
+            __result *= 2;
+
+        if (__result == 0 && (effects.Enemy & EnemyEffects.Enlightenment) != 0)
+            __result = 1;
+    }
+
+    private static void ApplyMiserableFate(ref CombatHotState s, ref HotColdSidecar? cold,
+        HotRules rules, HotExecScratch scratch, int divisor)
+    {
+        for (int i = 0; i < s.RosterCount && !scratch.NeedsChoice; i++)
+        {
+            byte enemySlot = s.ActiveEnemyRoster[i];
+            ref readonly HotCreature enemy = ref s.Enemies[enemySlot].Vital;
+            if ((enemy.Flags & HotCreatureFlags.Alive) == 0)
+                continue;
+
+            int block = MiserableFateEnemyHex.ResolveBlock(enemy.MaxHp, enemy.CurrentHp, divisor);
+            if (block > 0)
+                HotCombatEngine.GainBlock(ref s, ref cold, rules, scratch, (byte)(3 + enemySlot),
+                    block, isCardBlock: false);
+        }
+    }
+}

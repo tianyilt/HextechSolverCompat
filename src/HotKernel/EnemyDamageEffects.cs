@@ -16,7 +16,10 @@ internal static partial class HotKernelBridge
     private const int TormentorCountMask = 3 * TormentorCountIncrement;
     private const int PorcupineHitIncrement = 32;
     private const int PorcupineHitMask = 3 * PorcupineHitIncrement;
-    private const int PorcupineThornsShift = 7;
+    private const int RepulsorTriggered = 1 << 7;
+    private const int MountainPreviousTurn = 1 << 8;
+    private const int MountainDamaged = 1 << 9;
+    private const int PorcupineThornsShift = 10;
 
     private static PowerEffects AddEnemyDamageState(HotRootBuilder.BuilderContext ctx, ref CombatHotState hot,
         List<HotActiveRelic> activeRelics, List<ushort> activeRelicDefIds, RootCapture capture, PowerEffects powers)
@@ -43,10 +46,13 @@ internal static partial class HotKernelBridge
         if (powers.PorcupineThorns > 0)
             ctx.EnsurePowerDef(ModelDb.Power<ThornsPower>());
 
+        if (powers.RepulsorSlippery > 0)
+            ctx.EnsurePowerDef(ModelDb.Power<SlipperyPower>());
+
         int start = hot.RelicStateCount;
         var tracking = capture.Modifier!.CombatTracking;
         HotHookMask hooks = HotHookMask.BeforeSideTurnStart;
-        if (bloodPact || escapePlan || powers.PorcupineThorns > 0)
+        if (bloodPact || escapePlan || powers.PorcupineThorns > 0 || powers.RepulsorSlippery > 0 || powers.MountainSoul)
             hooks |= HotHookMask.AfterDamageReceived;
         if (tormentor)
             hooks |= HotHookMask.AfterPowerAmountChanged;
@@ -63,6 +69,9 @@ internal static partial class HotKernelBridge
             hot.RelicStates[slot].Current =
                 (bloodPact ? tracking.BloodPactProcsThisTurn.GetValueOrDefault(id) : 0)
                 | (escapePlan && tracking.EscapePlanTriggered.Contains(id) ? EscapedThreshold : 0)
+                | (powers.MountainSoul && tracking.MountainSoulHasPreviousTurn.Contains(id) ? MountainPreviousTurn : 0)
+                | (powers.MountainSoul && tracking.MountainSoulDamagedSinceLastTurn.Contains(id) ? MountainDamaged : 0)
+                | (powers.RepulsorSlippery > 0 && tracking.RepulsorTriggered.Contains(id) ? RepulsorTriggered : 0)
                 | (tormentor ? tracking.TormentorProcsThisTurn.GetValueOrDefault(id) * TormentorCountIncrement : 0)
                 | (powers.PorcupineThorns > 0
                     ? (tracking.EnemyPorcupineUnblockedHitsThisCombat.GetValueOrDefault(id)
@@ -85,6 +94,19 @@ internal static partial class HotKernelBridge
             if (escapePlan)
                 for (int i = 0; i < s.RosterCount && !scratch.NeedsChoice; i++)
                     ApplyEscapePlan(ref s, ref cold, rules, scratch, s.ActiveEnemyRoster[i], firstSlot);
+            if (effects.Powers.MountainSoul)
+                for (int i = 0; i < s.RosterCount && !scratch.NeedsChoice; i++)
+                {
+                    byte slot = s.ActiveEnemyRoster[i];
+                    ref readonly HotCreature mountainEnemy = ref s.Enemies[slot].Vital;
+                    if ((mountainEnemy.Flags & HotCreatureFlags.Alive) == 0)
+                        continue;
+                    ref HotRelicState mountain = ref GetEnemyDamageState(ref s, slot, firstSlot);
+                    if ((mountain.Current & (MountainPreviousTurn | MountainDamaged)) == MountainPreviousTurn)
+                        HotCombatEngine.GainBlock(ref s, ref cold, rules, scratch, (byte)(3 + slot),
+                            HextechEnemyHexContext.FractionOfMaxHp(mountainEnemy.MaxHp, 0.1m), isCardBlock: false);
+                    mountain.Current = (mountain.Current | MountainPreviousTurn) & ~MountainDamaged;
+                }
             return;
         }
 
@@ -94,6 +116,8 @@ internal static partial class HotKernelBridge
             return;
 
         ref HotRelicState tracking = ref GetEnemyDamageState(ref s, enemySlot, firstSlot);
+        if (effects.Powers.MountainSoul)
+            tracking.Current |= MountainDamaged;
         ushort blood = effects.Powers.BloodPactDefId;
         if (blood != 0 && (tracking.Current & BloodPactCountMask) < 2)
         {
@@ -116,6 +140,17 @@ internal static partial class HotKernelBridge
         }
         if (escapePlan && !scratch.NeedsChoice)
             ApplyEscapePlan(ref s, ref cold, rules, scratch, enemySlot, firstSlot);
+
+        int slippery = effects.Powers.RepulsorSlippery;
+        ref readonly HotCreature enemy = ref s.Enemies[enemySlot].Vital;
+        if (slippery > 0 && !scratch.NeedsChoice && enemy.CurrentHp > 0
+            && enemy.CurrentHp < enemy.MaxHp * HextechEnemyHexEffect.EnemyHealthThresholdPercent
+            && (tracking.Current & RepulsorTriggered) == 0)
+        {
+            tracking.Current |= RepulsorTriggered;
+            HotCombatEngine.ApplyPowerById(ref s, ref cold, rules, scratch, args.TargetSlot, args.TargetSlot,
+                HotPowerId.SlipperyPower, slippery);
+        }
     }
 
     private static void RetirePorcupineThorns(ref CombatHotState s, ref HotColdSidecar? cold,

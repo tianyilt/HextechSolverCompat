@@ -24,12 +24,14 @@ internal static partial class HotKernelBridge
         Patch(harmony, typeof(HotMonsters), nameof(HotMonsters.ExecuteMonsterMove),
             prefix: nameof(PlanEnemyRepeat), postfix: nameof(RepeatEnemyMove));
         InstallEnemyFan(harmony);
+        InstallHopper(harmony);
     }
 
     private static void CaptureRepeatableMoves(ushort monsterDefId, MonsterModel monster,
-        MonsterMoveStateMachine liveMachine, HotMonsterMachine __result)
+        MonsterMoveStateMachine liveMachine, ref HotMonsterMachine __result)
     {
         CaptureEnemyFanMoves(monsterDefId, monster, liveMachine, __result);
+        CaptureHopperMoves(monsterDefId, monster, liveMachine, ref __result);
         if (_capture?.Effects.JeweledGauntlet is not { } effect)
             return;
 
@@ -47,26 +49,28 @@ internal static partial class HotKernelBridge
         }
     }
 
-    private static void PlanEnemyRepeat(ref CombatHotState s, HotRules rules, int enemySlot,
-        out (short RepeatNode, int CeremonialStrength) __state)
+    private static bool PlanEnemyRepeat(ref CombatHotState s, HotRules rules, int enemySlot,
+        out (short RepeatNode, int CeremonialStrength, bool HopperTheft) __state)
     {
         CaptureCeremonialMove(ref s, rules, enemySlot, out int ceremonialStrength);
-        __state = (-1, ceremonialStrength);
+        bool executeOriginal = BeforeHopperMove(ref s, rules, enemySlot, out bool theftPlanned);
+        __state = (-1, ceremonialStrength, theftPlanned);
+        if (!executeOriginal)
+            return false;
         if (_repeatingEnemyMove || (uint)enemySlot >= (uint)s.EnemyCount
             || !CapturedRules.TryGetValue(rules.RulesSnapshot, out CombatEffects? effects)
-            || effects.JeweledGauntlet is not { } effect)
-            return;
+            || effects.JeweledGauntlet is not { } effect || theftPlanned)
+            return true;
 
         ref HotEnemy enemy = ref s.Enemies[enemySlot];
         short node = enemy.CurrentMoveNode;
         if (enemy.SteamPhase != 0 || !CanRepeatEnemyMove(ref s, enemySlot)
             || !effect.RepeatableMoves.Contains((enemy.MonsterDefId, node)))
-            return;
+            return true;
 
         string moveId = rules.GetMonsterMachine(enemy.MonsterDefId)!.Nodes[node].MoveId;
-        if (effects.JeweledGauntlet != null
-            && HextechCombatHooks.WouldRepeatFinalKnowledgeDemonCurse(moveId, enemy.AiRegs[0]))
-            return;
+        if (HextechCombatHooks.WouldRepeatFinalKnowledgeDemonCurse(moveId, enemy.AiRegs[0]))
+            return true;
 
         int roll = HextechStableRandom.IndexFromRawParts(100,
             effect.Seed, "|act:", effect.Act.ToString(CultureInfo.InvariantCulture),
@@ -76,19 +80,21 @@ internal static partial class HotKernelBridge
             "|", s.RoundNumber.ToString(CultureInfo.InvariantCulture), "|", moveId);
         if (roll < effect.Chance)
             __state.RepeatNode = node;
+        return true;
     }
 
     private static bool CanRepeatEnemyMove(ref CombatHotState s, int enemySlot)
     {
         const HotCreatureFlags present = HotCreatureFlags.Alive | HotCreatureFlags.ActiveInRoster;
-        return (s.Player.Flags & HotCreatureFlags.Alive) != 0
+        return HotCombatEngine.IsInProgress(in s) && (s.Player.Flags & HotCreatureFlags.Alive) != 0
             && (s.Enemies[enemySlot].Vital.Flags & present) == present;
     }
 
     private static void RepeatEnemyMove(ref CombatHotState s, ref HotColdSidecar? cold, HotRules rules,
-        HotExecScratch scratch, int enemySlot, (short RepeatNode, int CeremonialStrength) __state)
+        HotExecScratch scratch, int enemySlot, (short RepeatNode, int CeremonialStrength, bool HopperTheft) __state)
     {
         GrantCeremonialStrength(ref s, ref cold, rules, scratch, enemySlot, __state.CeremonialStrength);
+        AfterHopperMove(ref s, rules, scratch, enemySlot, __state.HopperTheft);
         if (_repeatingEnemyMove)
             return;
 
