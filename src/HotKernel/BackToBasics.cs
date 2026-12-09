@@ -22,7 +22,8 @@ internal static partial class HotKernelBridge
     {
         if ((uint)handIdx >= s.HandCount
             || !CapturedRules.TryGetValue(rules.RulesSnapshot, out CombatEffects? effects)
-            || !effects.Powers.BackToBasics || HasBackToBasicsLegalCost(in s, cold, rules, handIdx))
+            || (!ReachedEnemyBasicsLimit(in s, effects.Powers)
+                && (!effects.Powers.BackToBasics || HasBackToBasicsLegalCost(in s, cold, rules, handIdx))))
             return true;
 
         __result = false;
@@ -33,8 +34,10 @@ internal static partial class HotKernelBridge
         Span<HotAction> dst, ref int __result)
     {
         if (__result == 0 || !CapturedRules.TryGetValue(rules.RulesSnapshot, out CombatEffects? effects)
-            || !effects.Powers.BackToBasics)
+            || (!effects.Powers.BackToBasics && effects.Powers.EnemyBasicsSlot < 0))
             return;
+
+        bool limitReached = ReachedEnemyBasicsLimit(in s, effects.Powers);
 
         // Several targets can share the same card and effective cost.
         Span<sbyte> legality = stackalloc sbyte[HotLimits.MaxCards];
@@ -45,6 +48,13 @@ internal static partial class HotKernelBridge
             HotAction action = dst[i];
             if (action.Kind == HotActionKind.PlayCard)
             {
+                if (limitReached)
+                    continue;
+                if (!effects.Powers.BackToBasics)
+                {
+                    dst[retained++] = action;
+                    continue;
+                }
                 int card = action.SlotOrHandIdx;
                 if (legality[card] == 0)
                     legality[card] = HasBackToBasicsLegalCost(in s, cold, rules, card) ? (sbyte)1 : (sbyte)-1;
@@ -55,6 +65,9 @@ internal static partial class HotKernelBridge
         }
         __result = retained;
     }
+
+    private static bool ReachedEnemyBasicsLimit(in CombatHotState s, PowerEffects powers)
+        => powers.EnemyBasicsSlot >= 0 && s.RelicStates[powers.EnemyBasicsSlot].Current >= powers.EnemyBasicsLimit;
 
     private static bool HasBackToBasicsLegalCost(in CombatHotState s, HotColdSidecar? cold, HotRules rules, int handIdx)
     {

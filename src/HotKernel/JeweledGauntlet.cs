@@ -19,6 +19,7 @@ internal static partial class HotKernelBridge
 
     private static void InstallJeweledGauntlet(Harmony harmony)
     {
+        _ = UnityDamage.Compute;
         Type builder = AccessTools.Inner(typeof(HotRootBuilder), "BuilderContext");
         Patch(harmony, builder, "CompileMonsterMachine", postfix: nameof(CaptureRepeatableMoves));
         Patch(harmony, typeof(HotMonsters), nameof(HotMonsters.ExecuteMonsterMove),
@@ -32,6 +33,7 @@ internal static partial class HotKernelBridge
     {
         CaptureEnemyFanMoves(monsterDefId, monster, liveMachine, __result);
         CaptureHopperMoves(monsterDefId, monster, liveMachine, ref __result);
+        CaptureUnityAttackMoves(monsterDefId, monster, liveMachine, __result);
         if (_capture?.Effects.JeweledGauntlet is not { } effect)
             return;
 
@@ -49,12 +51,14 @@ internal static partial class HotKernelBridge
         }
     }
 
-    private static bool PlanEnemyRepeat(ref CombatHotState s, HotRules rules, int enemySlot,
-        out (short RepeatNode, int CeremonialStrength, bool HopperTheft) __state)
+    private static bool PlanEnemyRepeat(ref CombatHotState s, ref HotColdSidecar? cold,
+        HotRules rules, HotExecScratch scratch, int enemySlot,
+        out (short RepeatNode, int CeremonialStrength, int UnityBlock, bool HopperTheft, int StolenCardsBeforeMove) __state)
     {
         CaptureCeremonialMove(ref s, rules, enemySlot, out int ceremonialStrength);
         bool executeOriginal = BeforeHopperMove(ref s, rules, enemySlot, out bool theftPlanned);
-        __state = (-1, ceremonialStrength, theftPlanned);
+        int unityBlock = executeOriginal ? PreviewUnityBlock(ref s, ref cold, rules, scratch, enemySlot) : 0;
+        __state = (-1, ceremonialStrength, unityBlock, theftPlanned, s.OutstandingStolenCards);
         if (!executeOriginal)
             return false;
         if (_repeatingEnemyMove || (uint)enemySlot >= (uint)s.EnemyCount
@@ -91,9 +95,14 @@ internal static partial class HotKernelBridge
     }
 
     private static void RepeatEnemyMove(ref CombatHotState s, ref HotColdSidecar? cold, HotRules rules,
-        HotExecScratch scratch, int enemySlot, (short RepeatNode, int CeremonialStrength, bool HopperTheft) __state)
+        HotExecScratch scratch, int enemySlot, (short RepeatNode, int CeremonialStrength, int UnityBlock, bool HopperTheft, int StolenCardsBeforeMove) __state)
     {
+        if (s.OutstandingStolenCards > __state.StolenCardsBeforeMove)
+            RemoveMindToMatterDeckCard(ref s, rules);
         GrantCeremonialStrength(ref s, ref cold, rules, scratch, enemySlot, __state.CeremonialStrength);
+        if (__state.UnityBlock > 0 && !scratch.NeedsChoice && (uint)enemySlot < s.EnemyCount
+            && CanRepeatEnemyMove(ref s, enemySlot) && !HotCombatEngine.IsOverOrEnding(in s))
+            HotCombatEngine.GainBlock(ref s, ref cold, rules, scratch, (byte)(3 + enemySlot), __state.UnityBlock, isCardBlock: false);
         AfterHopperMove(ref s, rules, scratch, enemySlot, __state.HopperTheft);
         if (_repeatingEnemyMove)
             return;

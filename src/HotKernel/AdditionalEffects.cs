@@ -36,6 +36,7 @@ internal static partial class HotKernelBridge
         MethodInfo settle = AccessTools.GetDeclaredMethods(typeof(HotCombatEngine))
             .Single(method => method.Name == "SettleDamageTarget");
         harmony.Patch(settle, transpiler: new HarmonyMethod(typeof(HotKernelBridge), nameof(InstallCompensationDamageHook)));
+        harmony.Patch(settle, transpiler: new HarmonyMethod(typeof(HotKernelBridge), nameof(TrackSkittishFirstHit)));
         Patch(harmony, typeof(HotRelics), nameof(HotRelics.DispatchRelicHook), prefix: nameof(DispatchCompatRelics));
         Patch(harmony, typeof(HotCombatEngine), "DispatchHooksCore", postfix: nameof(DispatchEnemyCardAndTurnEffects));
         Patch(harmony, typeof(HotCombatEngine), nameof(HotCombatEngine.DispatchHooks), postfix: nameof(ApplyInfiniteLoopEnergy));
@@ -257,6 +258,12 @@ internal static partial class HotKernelBridge
     private static void DispatchCompatRelics(ref CombatHotState s, ref HotColdSidecar? cold,
         HotRules rules, HotExecScratch scratch, HotHookMask hook, byte activeRelicIdx, ref HotHookArgs args)
     {
+        ApplyUniversalScope(ref s, ref cold, rules, scratch, hook, activeRelicIdx, in args);
+        ApplyPlayerDualWield(rules, hook, activeRelicIdx, ref args);
+        ApplyPlayerEightPennyGate(rules, hook, activeRelicIdx, ref args);
+        ApplyUnbrokenSong(ref s, ref cold, rules, scratch, hook, activeRelicIdx, in args);
+        ApplyInfernalConduit(ref s, ref cold, rules, scratch, hook, activeRelicIdx, in args);
+        ApplyMyShiniesGold(ref s, ref cold, rules, scratch, hook, activeRelicIdx, in args);
         ApplyDuffsVintage(ref s, ref cold, rules, scratch, hook, activeRelicIdx, in args);
         ApplyPlayerMindOverMatter(ref s, ref cold, rules, scratch, hook, activeRelicIdx, in args);
         if (hook == HotHookMask.ModifyMaxEnergy && args.ActorSlot == 0
@@ -407,6 +414,13 @@ internal static partial class HotKernelBridge
             && rules.Relics[rules.ActiveRelics[activeRelicIdx].RelicDefId].Entry == precision)
             HotCombatEngine.ApplyPowerById(ref s, ref cold, rules, scratch, 0, 0,
                 HotPowerId.FocusPower, precisionEffects.Powers.PrecisionFocus);
+
+        if (hook == HotHookMask.AfterSideTurnStart && args.Side == HotCombatSide.Player && args.ActorSlot == 0
+            && activeRelicIdx < rules.ActiveRelics.Length && s.Player.CurrentHp > 0 && !scratch.NeedsChoice
+            && CapturedRules.TryGetValue(rules.RulesSnapshot, out CombatEffects? summonForgeEffects)
+            && summonForgeEffects.Powers.SummonForge is { } summon
+            && rules.Relics[rules.ActiveRelics[activeRelicIdx].RelicDefId].Entry == summon.Entry)
+            HotRegentNecro.SummonOsty(ref s, ref cold, rules, scratch, summon.Amount);
 
         if (hook is HotHookMask.AfterBlockGained or HotHookMask.AfterHeal)
             DispatchCircleOfDeath(ref s, ref cold, rules, scratch, hook, activeRelicIdx, in args);
@@ -667,8 +681,12 @@ internal static partial class HotKernelBridge
 
         if (hook == HotHookMask.AfterCardDrawn)
         {
+            if (args.ActorSlot == 0 && effects.Powers.EnemySwiftSlot >= 0)
+                ApplyEnemyDrawProgress(ref s, ref cold, rules, scratch, effects.Powers.EnemySwiftSlot,
+                    effects.Powers.EnemySwiftThreshold, HotPowerId.ArtifactPower);
             if (args.ActorSlot == 0 && effects.Powers.NightstalkingSlot >= 0)
-                ApplyNightstalking(ref s, ref cold, rules, scratch, effects.Powers.NightstalkingSlot);
+                ApplyEnemyDrawProgress(ref s, ref cold, rules, scratch, effects.Powers.NightstalkingSlot,
+                    NightstalkingEnemyHex.CardsPerSlippery, HotPowerId.SlipperyPower);
             return;
         }
 
@@ -709,14 +727,27 @@ internal static partial class HotKernelBridge
             return;
         }
 
-        if (effects.Powers.TwiceThriceSlot >= 0)
+        if (effects.Powers.EnemyBasicsSlot >= 0)
         {
-            ref int attackCount = ref s.RelicStates[effects.Powers.TwiceThriceSlot].Current;
+            ref int plays = ref s.RelicStates[effects.Powers.EnemyBasicsSlot].Current;
             if (hook == HotHookMask.BeforeSideTurnStart)
+                plays = 0;
+            else if (hook == HotHookMask.AfterCardPlayed && args.ActorSlot == 0 && !args.IsAutoPlay
+                && args.PlayIndex == 0 && s.Player.CurrentHp > 0)
+                plays++;
+        }
+
+        if (hook == HotHookMask.AfterCardPlayed && effects.Powers.Feed is { } feed)
+            ApplyFeedUpgrade(ref s, ref cold, rules, scratch, in args, feed);
+
+        if (effects.Powers.EnemyAttackCostSlot >= 0)
+        {
+            ref int attackCount = ref s.RelicStates[effects.Powers.EnemyAttackCostSlot].Current;
+            if (hook == HotHookMask.BeforeSideTurnStart && args.Side == HotCombatSide.Player)
                 attackCount = 0;
             else if (hook == HotHookMask.AfterCardPlayed && args.ActorSlot == 0 && !args.IsAutoPlay
                 && args.PlayIndex == 0 && args.CardDefId > 0 && rules.Cards[args.CardDefId].Type == CardType.Attack)
-                attackCount = (attackCount + 1) % 3;
+                attackCount = (attackCount + 1) % effects.Powers.EnemyAttackCostPeriod;
         }
 
         if (hook == HotHookMask.AfterCardPlayed)
@@ -877,9 +908,9 @@ internal static partial class HotKernelBridge
         if (!CapturedRules.TryGetValue(rules.RulesSnapshot, out CombatEffects? effects))
             return;
         if (targetSlot >= 3)
-            __result *= EnemyBlockAndHealMultiplier(effects);
-        else if (targetSlot == 0 && effects.Powers.BackToBasics)
-            __result *= BackToBasicsMultiplier;
+            __result *= EnemyBlockAndHealMultiplier(effects) * EnemyVitalityMultiplier(ref s, targetSlot, effects);
+        else if (targetSlot == 0)
+            __result *= effects.Powers.PlayerFirstAidBlock * (effects.Powers.BackToBasics ? BackToBasicsMultiplier : 1m);
     }
 
     private static bool ModifyEnemyHeal(ref CombatHotState s, HotRules rules, byte targetSlot, ref int amount, ref int __result)
@@ -888,8 +919,11 @@ internal static partial class HotKernelBridge
             return true;
         if (targetSlot < 3)
         {
-            if (targetSlot == 0 && effects.Powers.BackToBasics)
-                amount = (int)Math.Min(int.MaxValue, decimal.Truncate(amount * BackToBasicsMultiplier));
+            if (targetSlot == 0)
+            {
+                decimal multiplier = effects.Powers.PlayerFirstAidHeal * (effects.Powers.BackToBasics ? BackToBasicsMultiplier : 1m);
+                amount = (int)Math.Min(int.MaxValue, decimal.Truncate(amount * multiplier));
+            }
             return true;
         }
 
@@ -901,7 +935,7 @@ internal static partial class HotKernelBridge
 
         decimal requested = _proteinShakeHealRequest ?? amount;
         _proteinShakeHealRequest = null;
-        amount = (int)Math.Min(int.MaxValue, decimal.Truncate(requested * EnemyBlockAndHealMultiplier(effects)));
+        amount = (int)Math.Min(int.MaxValue, decimal.Truncate(requested * EnemyBlockAndHealMultiplier(effects) * EnemyVitalityMultiplier(ref s, targetSlot, effects)));
         if (amount > 0 && TryQueueProteinShakeBlock(ref s, rules, targetSlot, amount, effects.Powers.ProteinShakeSlot))
         {
             __result = 0;
@@ -947,9 +981,12 @@ internal static partial class HotKernelBridge
             return;
 
         // Existing enemies already carry native scaling in the live snapshot.
-        ApplyEnemyMaxHpScale(ref s.Enemies[newEnemySlot].Vital, rules,
-            effects.StatsMultiplier * effects.Powers.GoldenSpatulaMultiplier * effects.Powers.AstralHpMultiplier
-                * effects.Powers.GoliathHpMultiplier);
+        ref HotCreature enemy = ref s.Enemies[newEnemySlot].Vital;
+        int baseHp = enemy.MaxHp;
+        decimal scale = EnemyPersistentMaxHpMultiplier(in s, effects);
+        ApplyEnemyMaxHpScale(ref enemy, rules, scale);
+        if (effects.Powers.TankEngineSlot >= 0)
+            InitializeSpawnedTankEngine(ref s, effects.Powers.TankEngineSlot, newEnemySlot, baseHp, scale != 1m);
     }
 
     private static void ApplyEnemyMaxHpScale(ref HotCreature vital, HotRules rules, decimal scale)

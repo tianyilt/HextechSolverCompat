@@ -10,6 +10,7 @@ namespace HextechSolverCompat;
 
 internal static partial class HotKernelBridge
 {
+    private const string MikaelCounterPrefix = "HEXTECH_COMPAT_MIKAEL_COUNTER_";
     private const int MikaelTrackingSlots = HotLimits.MaxEnemies + 3;
     private readonly record struct MikaelCardPlay(ushort Uid, int PlayIndex, long TargetId);
 
@@ -66,14 +67,22 @@ internal static partial class HotKernelBridge
         {
             byte slot = hot.RelicStateCount++;
             ushort defId = checked((ushort)ctx.Relics.Count);
-            string entry = "HEXTECH_COMPAT_MIKAEL_" + i.ToString("D2", CultureInfo.InvariantCulture);
+            string prefix = i < HotLimits.MaxEnemies ? MikaelCounterPrefix : "HEXTECH_COMPAT_MIKAEL_";
+            string entry = prefix + i.ToString("D2", CultureInfo.InvariantCulture);
             HotHookMask hooks = i == 0
                 ? HotHookMask.BeforeCardPlayed | HotHookMask.AfterDamageReceived : HotHookMask.None;
             ctx.Relics.Add(CreateBridgeRelic(defId, entry, hooks, true));
             activeRelics.Add(new HotActiveRelic(defId, slot));
             activeRelicDefIds.Add(defId);
             if (i < hot.EnemyCount)
-                hot.RelicStates[slot].Current = tracking.MikaelsBlessingTriggers.GetValueOrDefault(hot.Enemies[i].Vital.CombatId);
+            {
+                uint id = hot.Enemies[i].Vital.CombatId;
+                hot.RelicStates[slot] = new HotRelicState
+                {
+                    Current = tracking.MikaelsBlessingTriggers.GetValueOrDefault(id),
+                    PreviousOrAux = unchecked((int)id),
+                };
+            }
         }
 
         if (tracking.LastEnemyThresholdTriggerKey is { } key)
@@ -207,6 +216,7 @@ internal static partial class HotKernelBridge
             return;
 
         trigger.Current++;
+        trigger.PreviousOrAux = targetId;
         if (trigger.Current == effects.MikaelLimit)
             ClearMikaelKey(ref s, keySlot);
         HotCombatEngine.HealCreature(ref s, ref cold, rules, scratch, target, Math.Max(1, enemy.MaxHp / 4));

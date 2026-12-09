@@ -6,6 +6,8 @@ namespace HextechSolverCompat;
 
 internal static partial class HotKernelBridge
 {
+    private sealed record SummonForgeEffect(string Entry, int Amount);
+
     private static void InstallPrecisionCognition(Harmony harmony)
     {
         harmony.Patch(AccessTools.DeclaredMethod(typeof(HotCombatEngine), nameof(HotCombatEngine.DispatchPlayerTurnStartHooks)),
@@ -49,5 +51,6 @@ internal static partial class HotKernelBridge
 
     private static bool IsPrecisionTurnStartRelic(bool eligible, string? entry, HotRules rules)
         => eligible || (entry != null && CapturedRules.TryGetValue(rules.RulesSnapshot, out CombatEffects? effects)
-            && effects.Powers.PrecisionEntry == entry);
+            && (effects.Powers.PrecisionEntry == entry || effects.Powers.UnbrokenSong?.Entry == entry
+                || effects.Powers.SummonForge?.Entry == entry));
 }

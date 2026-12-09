@@ -45,11 +45,16 @@ internal static partial class HotKernelBridge
             || !CapturedRules.TryGetValue(rules.RulesSnapshot, out CombatEffects? effects))
             return;
 
-        if (__result > 0 && effects.Powers.TwiceThriceSlot >= 0
-            && s.RelicStates[effects.Powers.TwiceThriceSlot].Current == 2
+        if (__result > 0 && effects.Powers.EnemyAttackCostSlot >= 0
             && rules.Cards[card.CardDefId].Type == MegaCrit.Sts2.Core.Entities.Cards.CardType.Attack
             && HotCombatEngine.FindCardIndexByUid(in s, HotPileKind.Hand, card.CardUid) >= 0)
-            __result *= 2;
+        {
+            int nextAttack = s.RelicStates[effects.Powers.EnemyAttackCostSlot].Current + 1;
+            if ((effects.Enemy & EnemyEffects.TwiceThrice) != 0 && nextAttack % 3 == 0)
+                __result *= 2;
+            if (effects.Powers.EnemyLightEmUp && nextAttack % 4 == 0)
+                __result *= 2;
+        }
 
         if (__result == 0 && (effects.Enemy & EnemyEffects.Enlightenment) != 0)
             __result = 1;

@@ -19,7 +19,8 @@ internal static partial class HotKernelBridge
     private const int RepulsorTriggered = 1 << 7;
     private const int MountainPreviousTurn = 1 << 8;
     private const int MountainDamaged = 1 << 9;
-    private const int PorcupineThornsShift = 10;
+    private const int SpeedDemonPending = 1 << 10;
+    private const int PorcupineThornsShift = 11;
 
     private static PowerEffects AddEnemyDamageState(HotRootBuilder.BuilderContext ctx, ref CombatHotState hot,
         List<HotActiveRelic> activeRelics, List<ushort> activeRelicDefIds, RootCapture capture, PowerEffects powers)
@@ -56,6 +57,8 @@ internal static partial class HotKernelBridge
             hooks |= HotHookMask.AfterDamageReceived;
         if (tormentor)
             hooks |= HotHookMask.AfterPowerAmountChanged;
+        if (powers.SpeedDemonBlockPercent > 0m)
+            hooks |= HotHookMask.AfterDamageGiven;
         if (powers.PorcupineThorns > 0)
             hooks |= HotHookMask.BeforeTurnEnd;
         for (int i = 0; i < HotLimits.MaxEnemies; i++)
@@ -69,6 +72,7 @@ internal static partial class HotKernelBridge
             hot.RelicStates[slot].Current =
                 (bloodPact ? tracking.BloodPactProcsThisTurn.GetValueOrDefault(id) : 0)
                 | (escapePlan && tracking.EscapePlanTriggered.Contains(id) ? EscapedThreshold : 0)
+                | (powers.SpeedDemonBlockPercent > 0m && tracking.SpeedDemonPending.Contains(id) ? SpeedDemonPending : 0)
                 | (powers.MountainSoul && tracking.MountainSoulHasPreviousTurn.Contains(id) ? MountainPreviousTurn : 0)
                 | (powers.MountainSoul && tracking.MountainSoulDamagedSinceLastTurn.Contains(id) ? MountainDamaged : 0)
                 | (powers.RepulsorSlippery > 0 && tracking.RepulsorTriggered.Contains(id) ? RepulsorTriggered : 0)
@@ -87,6 +91,17 @@ internal static partial class HotKernelBridge
     {
         int firstSlot = effects.Powers.EnemyDamageSlot;
         bool escapePlan = (effects.Enemy & EnemyEffects.EscapePlan) != 0;
+        if (effects.Powers.SpeedDemonBlockPercent > 0m)
+        {
+            if (hook == HotHookMask.AfterDamageGiven && args.ActorSlot >= 3 && args.TargetSlot < 3
+                && args.UnblockedDamage > 0 && HotCombatEngine.IsCreatureSlotValid(in s, args.TargetSlot)
+                && HotCombatEngine.IsCreatureSlotValid(in s, args.ActorSlot)
+                && HotCombatEngine.GetCreatureRef(ref s, args.TargetSlot).CurrentHp > 0
+                && HotCombatEngine.GetCreatureRef(ref s, args.ActorSlot).CurrentHp > 0)
+                GetEnemyDamageState(ref s, args.ActorSlot - 3, firstSlot).Current |= SpeedDemonPending;
+            if (hook == HotHookMask.BeforeSideTurnStart && args.Side == HotCombatSide.Player)
+                ApplySpeedDemonBlock(ref s, ref cold, rules, scratch, firstSlot, effects.Powers.SpeedDemonBlockPercent);
+        }
         if (hook == HotHookMask.BeforeSideTurnStart && args.Side == HotCombatSide.Player)
         {
             for (int i = 0; i < HotLimits.MaxEnemies; i++)
@@ -177,6 +192,31 @@ internal static partial class HotKernelBridge
             }
             if (scratch.NeedsChoice)
                 return;
+        }
+    }
+
+    private static void ApplySpeedDemonBlock(ref CombatHotState s, ref HotColdSidecar? cold, HotRules rules,
+        HotExecScratch scratch, int firstSlot, decimal percent)
+    {
+        Span<(uint Id, byte Slot)> pending = stackalloc (uint, byte)[HotLimits.MaxEnemies];
+        int count = 0;
+        for (int i = 0; i < s.RosterCount; i++)
+        {
+            byte slot = s.ActiveEnemyRoster[i];
+            ref HotRelicState tracking = ref GetEnemyDamageState(ref s, slot, firstSlot);
+            if ((tracking.Current & SpeedDemonPending) == 0)
+                continue;
+            tracking.Current &= ~SpeedDemonPending;
+            if (s.Enemies[slot].Vital.CurrentHp > 0)
+                pending[count++] = (s.Enemies[slot].Vital.CombatId, slot);
+        }
+        pending[..count].Sort();
+        for (int i = 0; i < count && !scratch.NeedsChoice; i++)
+        {
+            byte slot = pending[i].Slot;
+            int block = HextechEnemyHexContext.FractionOfMaxHp(s.Enemies[slot].Vital.MaxHp, percent);
+            HotCombatEngine.GainBlockInternal(ref s, ref cold, rules, scratch, (byte)(3 + slot),
+                block, isCardBlock: false, cardIdx: -1, cardDefId: 0, isUnpowered: true);
         }
     }
 

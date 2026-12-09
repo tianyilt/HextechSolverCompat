@@ -25,11 +25,11 @@ internal static partial class HotKernelBridge
             HotCombatEngine.GainStars(ref s, ref cold, rules, scratch, reward);
     }
 
-    private static void ApplyNightstalking(ref CombatHotState s, ref HotColdSidecar? cold,
-        HotRules rules, HotExecScratch scratch, int slot)
+    private static void ApplyEnemyDrawProgress(ref CombatHotState s, ref HotColdSidecar? cold,
+        HotRules rules, HotExecScratch scratch, int slot, int threshold, HotPowerId power)
     {
         ref int draws = ref s.RelicStates[slot].Current;
-        if (++draws < NightstalkingEnemyHex.CardsPerSlippery)
+        if (++draws < threshold)
             return;
 
         draws = 0;
@@ -41,7 +41,7 @@ internal static partial class HotKernelBridge
 
             byte target = (byte)(3 + enemy);
             HotCombatEngine.ApplyPowerById(ref s, ref cold, rules, scratch, target, target,
-                HotPowerId.SlipperyPower, 1);
+                power, 1);
         }
     }
 }
