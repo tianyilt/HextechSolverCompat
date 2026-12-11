@@ -56,6 +56,8 @@ internal static partial class HotKernelBridge
                 __result *= 2;
         }
 
+        if (effects.Powers.BigKnife && IsBigKnifeBladeInHandOrPlay(in s, in card, rules))
+            __result = 0;
         if (__result == 0 && (effects.Enemy & EnemyEffects.Enlightenment) != 0)
             __result = 1;
     }

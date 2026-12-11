@@ -26,7 +26,23 @@ internal static partial class HotKernelBridge
 
     private static bool HasHandRetentionRelic(HotRules rules, HotRelicId relic)
         => rules.HasRelic(relic) || (CapturedRules.TryGetValue(rules.RulesSnapshot, out CombatEffects? effects)
-            && effects.Powers.DuffsVintageEntry != null);
+            && (effects.Powers.DuffsVintageEntry != null || effects.Powers.EnemyDuffsVintageThreshold > 0));
+
+    private static void ApplyEnemyDuffsVintage(ref CombatHotState s, ref HotColdSidecar? cold, HotRules rules, int threshold)
+    {
+        for (int i = 0; i < s.HandCount; i++)
+        {
+            ref HotCard card = ref s.Cards[i];
+            if ((card.Flags & HotCardFlags.CostsX) != 0)
+                continue;
+
+            HotCombatEngine.EnsureCardUid(ref s, i);
+            int cost = Math.Max(0, HotCombatEngine.GetEffectiveEnergyCost(in s, in card, cold, rules));
+            if (cost <= threshold)
+                HotCostModifiers.AddEnergyModifier(ref card, ref cold, checked((short)(cost + 1)),
+                    isAbsolute: true, expiration: (int)LocalCostModifierExpiration.WhenPlayed, isReduceOnly: false);
+        }
+    }
 
     private static void ApplyDuffsVintage(ref CombatHotState s, ref HotColdSidecar? cold, HotRules rules,
         HotExecScratch scratch, HotHookMask hook, byte activeRelicIdx, in HotHookArgs args)

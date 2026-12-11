@@ -38,12 +38,15 @@ internal static partial class HotKernelBridge
         harmony.Patch(settle, transpiler: new HarmonyMethod(typeof(HotKernelBridge), nameof(InstallCompensationDamageHook)));
         harmony.Patch(settle, transpiler: new HarmonyMethod(typeof(HotKernelBridge), nameof(TrackSkittishFirstHit)));
         Patch(harmony, typeof(HotRelics), nameof(HotRelics.DispatchRelicHook), prefix: nameof(DispatchCompatRelics));
+        harmony.Patch(AccessTools.DeclaredMethod(typeof(HotRelics), "HandleAfterDamageReceived"),
+            transpiler: new HarmonyMethod(typeof(HotKernelBridge), nameof(SplitCentennialPuzzleDraws)));
         Patch(harmony, typeof(HotCombatEngine), "DispatchHooksCore", postfix: nameof(DispatchEnemyCardAndTurnEffects));
         Patch(harmony, typeof(HotCombatEngine), nameof(HotCombatEngine.DispatchHooks), postfix: nameof(ApplyInfiniteLoopEnergy));
         Patch(harmony, typeof(HotCombatEngine), "ComputeModifiedBlockDecimal", postfix: nameof(ModifyEnemyBlock));
         harmony.Patch(AccessTools.DeclaredMethod(typeof(HotCombatEngine), nameof(HotCombatEngine.GainBlockInternal)),
             transpiler: new HarmonyMethod(typeof(HotKernelBridge), nameof(InstallProteinShakeBlockConversion)));
-        Patch(harmony, typeof(HotMonsters), "ApplyAfterCreatureAddedHooks", postfix: nameof(ApplyEnemyMaxHpOnSpawn));
+        harmony.Patch(AccessTools.DeclaredMethod(typeof(HotMonsters), "ApplyAfterCreatureAddedHooks"),
+            transpiler: new HarmonyMethod(typeof(HotKernelBridge), nameof(InsertEnemyHexSpawnHooks)));
 
         MethodInfo heal = AccessTools.GetDeclaredMethods(typeof(HotCombatEngine))
             .Single(method => method.Name == "HealCreature" && method.GetParameters().Length == 6);
@@ -108,15 +111,20 @@ internal static partial class HotKernelBridge
             || capture.Effects.Powers.SingularityAI != null
             || capture.Effects.Powers.MountainBlockPercent > 0m
             ? HotHookMask.BeforeSideTurnStart : HotHookMask.None;
+        if (capture.Effects.Powers.EnemyDuffsVintageThreshold > 0)
+            enemyHooks |= HotHookMask.BeforeTurnEnd;
         if ((capture.Effects.Enemy & EnemyEffects.SomethingForNothing) != 0)
             enemyHooks |= HotHookMask.ModifyCardPlayResultLocation;
         if (capture.Effects.OmniDragonSoul is { Tier: > 0 } || (capture.Effects.Enemy & (EnemyEffects.Sturdy | EnemyEffects.HandOfBaron)) != 0)
             enemyHooks |= HotHookMask.BeforeSideTurnStart;
         if ((capture.Effects.Enemy & (EnemyEffects.MirrorReflection | EnemyEffects.CorruptHeart)) != 0
-            || capture.Effects.Powers.TanksShieldBlock > 0)
+            || capture.Effects.Powers.EnemyApotheosis || capture.Effects.Powers.TanksShieldBlock > 0 || capture.Effects.Powers.EnemySolidTimeAmount > 0)
             enemyHooks |= HotHookMask.AfterCardPlayed;
-        if ((capture.Effects.Enemy & EnemyEffects.EndlessRotation) != 0 || capture.Effects.Powers.AeonglassWithers != null)
+        if ((capture.Effects.Enemy & EnemyEffects.EndlessRotation) != 0 || capture.Effects.Powers.AeonglassWithers != null
+            || capture.Effects.Powers.SoulFyshBeckons > 0)
             enemyHooks |= HotHookMask.AfterShuffle;
+        if (capture.Effects.Powers.SoulFyshBeckons > 0)
+            ctx.EnsureCanonicalCardDef(ModelDb.Card<Beckon>());
         if (capture.Effects.Powers.AeonglassWithers > 0)
             ctx.EnsureCanonicalCardDef(ModelDb.Card<Wither>());
         if ((capture.Effects.Enemy & EnemyEffects.Goldrend) != 0)
@@ -260,8 +268,47 @@ internal static partial class HotKernelBridge
     {
         ApplyUniversalScope(ref s, ref cold, rules, scratch, hook, activeRelicIdx, in args);
         ApplyPlayerDualWield(rules, hook, activeRelicIdx, ref args);
+        ApplyGrowingStronger(ref s, ref cold, rules, scratch, hook, activeRelicIdx, in args);
+        if (hook == HotHookMask.AfterCardPlayed && args.ActorSlot == 0 && s.Player.CurrentHp > 0 && !scratch.NeedsChoice
+            && args.CardDefId > 0 && args.CardDefId < rules.Cards.Length && rules.Cards[args.CardDefId].CardId == HotCustomCardId.Brand
+            && activeRelicIdx < rules.ActiveRelics.Length
+            && CapturedRules.TryGetValue(rules.RulesSnapshot, out CombatEffects? brandEffects)
+            && brandEffects.Powers.BrandEntry is { } brand)
+        {
+            HotActiveRelic relic = rules.ActiveRelics[activeRelicIdx];
+            if (relic.StateSlot < s.RelicStateCount && rules.Relics[relic.RelicDefId].Entry == brand)
+                s.RelicStates[relic.StateSlot].Current++;
+        }
+        if (hook == HotHookMask.AfterCardPlayed && args.ActorSlot == 0 && !scratch.NeedsChoice
+            && args.CardDefId > 0 && args.CardDefId < rules.Cards.Length && rules.Cards[args.CardDefId].CardId == HotCustomCardId.Bodyguard
+            && activeRelicIdx < rules.ActiveRelics.Length
+            && CapturedRules.TryGetValue(rules.RulesSnapshot, out CombatEffects? bodyguardEffects)
+            && bodyguardEffects.Powers.BodyguardUpgradeEntry is { } bodyguard
+            && rules.Relics[rules.ActiveRelics[activeRelicIdx].RelicDefId].Entry == bodyguard)
+            HotRegentNecro.HealOsty(ref s, ref cold, rules, scratch, s.Osty.MaxHp - s.Osty.CurrentHp);
+        if (hook == HotHookMask.AfterPowerAmountChanged && args.ActorSlot == 0 && s.Player.CurrentHp > 0
+            && !scratch.NeedsChoice && args.PowerDefId > 0 && args.PowerDefId < rules.Powers.Length
+            && rules.Powers[args.PowerDefId].PowerId == HotPowerId.DoomPower
+            && activeRelicIdx < rules.ActiveRelics.Length
+            && CapturedRules.TryGetValue(rules.RulesSnapshot, out CombatEffects? tauntEffects)
+            && tauntEffects.Powers.TauntEntry is { } taunt
+            && rules.Relics[rules.ActiveRelics[activeRelicIdx].RelicDefId].Entry == taunt)
+            HotCombatEngine.DrawCards(ref s, ref cold, rules, scratch, tauntEffects.Powers.TauntDraw, fromHandDraw: false);
+        if (hook == HotHookMask.AfterCardPlayed && args.ActorSlot == 0 && s.Player.CurrentHp > 0 && !scratch.NeedsChoice
+            && args.CardDefId > 0 && args.CardDefId < rules.Cards.Length && rules.Cards[args.CardDefId].CardId == HotCustomCardId.Soul
+            && activeRelicIdx < rules.ActiveRelics.Length
+            && CapturedRules.TryGetValue(rules.RulesSnapshot, out CombatEffects? soulEffects)
+            && soulEffects.Powers.SoulUpgradeEntry is { } soulUpgrade
+            && rules.Relics[rules.ActiveRelics[activeRelicIdx].RelicDefId].Entry == soulUpgrade)
+            HotCombatEngine.GainEnergy(ref s, rules, soulEffects.Powers.SoulUpgradeEnergy);
         ApplyPlayerEightPennyGate(rules, hook, activeRelicIdx, ref args);
         ApplyUnbrokenSong(ref s, ref cold, rules, scratch, hook, activeRelicIdx, in args);
+        if (hook == HotHookMask.AfterSideTurnStart && args.Side == HotCombatSide.Player && args.ActorSlot == 0
+            && activeRelicIdx < rules.ActiveRelics.Length && s.Player.CurrentHp > 0 && s.RoundNumber > 0 && !scratch.NeedsChoice
+            && CapturedRules.TryGetValue(rules.RulesSnapshot, out CombatEffects? strideEffects)
+            && strideEffects.Powers.HittingStrideEntry is { } stride
+            && rules.Relics[rules.ActiveRelics[activeRelicIdx].RelicDefId].Entry == stride)
+            HotCombatEngine.ApplyPowerById(ref s, ref cold, rules, scratch, 0, 0, HotPowerId.AimPower, s.RoundNumber);
         ApplyInfernalConduit(ref s, ref cold, rules, scratch, hook, activeRelicIdx, in args);
         ApplyMyShiniesGold(ref s, ref cold, rules, scratch, hook, activeRelicIdx, in args);
         ApplyDuffsVintage(ref s, ref cold, rules, scratch, hook, activeRelicIdx, in args);
@@ -291,6 +338,7 @@ internal static partial class HotKernelBridge
         ApplyGalacticGift(ref s, ref cold, rules, scratch, hook, activeRelicIdx, in args);
         ApplyRallyingCall(ref s, ref cold, rules, scratch, hook, activeRelicIdx, in args);
         ApplyHeavenlyDrill(ref s, ref cold, rules, scratch, hook, activeRelicIdx, in args);
+        ApplyClawUpgrade(ref s, rules, hook, activeRelicIdx, in args);
         ApplyViolentChordUpgrade(ref s, ref cold, rules, scratch, hook, activeRelicIdx, in args);
         if (hook == HotHookMask.AfterCardGenerated && args.ActorSlot == 0 && s.Player.CurrentHp > 0
             && (uint)args.CardIdx < (uint)s.TotalCardCount && args.CardDefId > 0
@@ -692,6 +740,13 @@ internal static partial class HotKernelBridge
 
         if (hook == HotHookMask.AfterShuffle)
         {
+            if (args.ActorSlot == 0 && effects.Powers.SoulFyshBeckons > 0)
+            {
+                ushort beckon = rules.GetCardDefId(HotCustomCardId.Beckon);
+                for (int i = 0; i < effects.Powers.SoulFyshBeckons && !scratch.NeedsChoice; i++)
+                    HotCombatEngine.AddGeneratedFixedCard(ref s, ref cold, rules, scratch, beckon,
+                        HotPileKind.Draw, dstOffset: -2, createdByPlayer: false);
+            }
             if (args.ActorSlot == 0 && s.Player.CurrentHp > 0 && effects.Powers.AeonglassWithers != null)
                 FakeUpgradeWithers(ref s, rules);
             if ((effects.Enemy & EnemyEffects.EndlessRotation) != 0 && args.ActorSlot == 0 && s.Player.CurrentHp > 0)
@@ -763,6 +818,8 @@ internal static partial class HotKernelBridge
                             effects.Powers.TanksShieldBlock, isCardBlock: false, args.CardIdx, args.CardDefId, isUnpowered: true);
                 }
             }
+            if (effects.Powers.EnemySolidTimeAmount > 0)
+                ApplyEnemySolidTime(ref s, ref cold, rules, scratch, in args, effects.Powers);
             if (effects.Powers.Archmage is { Slot: >= 0 } archmage)
                 ApplyArchmage(ref s, ref cold, rules, in args, archmage);
             if (IsHungerPlay(rules, effects.Powers, in args) && args.PlayIndex == 0
@@ -790,6 +847,10 @@ internal static partial class HotKernelBridge
                         HotPileKind.Discard, dstOffset: 0, createdByPlayer: false);
                 }
             }
+            if (effects.Powers.EnemyApotheosis && !scratch.NeedsChoice && args.ActorSlot == 0
+                && args.PlayIndex == 0 && !args.IsAutoPlay && !HotCombatEngine.IsOverOrEnding(in s))
+                ApplyEnemyApotheosis(ref s, ref cold, rules, args.CardUid);
+
             if (!scratch.NeedsChoice && effects.Powers.CorruptHeartDamage > 0 && args.ActorSlot == 0
                 && args.PlayIndex == 0 && !args.IsAutoPlay && s.Player.CurrentHp > 0)
             {
@@ -975,7 +1036,50 @@ internal static partial class HotKernelBridge
                 debuffs[i].DefId, debuffs[i].Amount, isCardSource: true);
     }
 
-    private static void ApplyEnemyMaxHpOnSpawn(ref CombatHotState s, HotRules rules, byte newEnemySlot)
+    private static IEnumerable<CodeInstruction> SplitCentennialPuzzleDraws(IEnumerable<CodeInstruction> instructions)
+    {
+        var draw = AccessTools.GetDeclaredMethods(typeof(HotCombatEngine))
+            .Single(method => method.Name == nameof(HotCombatEngine.DrawCards) && method.GetParameters().Length == 6);
+        var code = instructions.ToList();
+        int call = Enumerable.Range(2, code.Count - 2).Single(i => code[i].Calls(draw)
+            && code[i - 2].opcode == OpCodes.Ldc_I4_3 && code[i - 1].opcode == OpCodes.Ldc_I4_0);
+        code[call].operand = AccessTools.DeclaredMethod(typeof(HotKernelBridge), nameof(DrawCentennialPuzzleCards));
+        return code;
+    }
+
+    private static int DrawCentennialPuzzleCards(ref CombatHotState s, ref HotColdSidecar? cold,
+        HotRules rules, HotExecScratch scratch, int count, bool fromHandDraw)
+    {
+        int drawn = 0;
+        for (int i = 0; i < count && !scratch.NeedsChoice; i++)
+            drawn += HotCombatEngine.DrawCards(ref s, ref cold, rules, scratch, 1, fromHandDraw);
+        return drawn;
+    }
+
+    private static IEnumerable<CodeInstruction> InsertEnemyHexSpawnHooks(IEnumerable<CodeInstruction> instructions)
+    {
+        // Combat modifiers run after player relics and before run modifiers and Dominion.
+        var code = instructions.ToList();
+        var murderous = AccessTools.PropertyGetter(typeof(HotRules), nameof(HotRules.HasMurderousModifier));
+        int getter = code.FindIndex(instruction => instruction.Calls(murderous));
+        if (getter < 1 || code[getter - 1].opcode != OpCodes.Ldarg_2)
+            throw new InvalidOperationException("Could not locate the enemy spawn modifier phase.");
+
+        int insertion = getter - 1;
+        var loadState = new CodeInstruction(OpCodes.Ldarg_0);
+        loadState.labels.AddRange(code[insertion].labels);
+        code[insertion].labels.Clear();
+        code.InsertRange(insertion,
+        [
+            loadState, new(OpCodes.Ldarg_1), new(OpCodes.Ldarg_2), new(OpCodes.Ldarg_3),
+            new(OpCodes.Ldarg_S, (byte)4), new(OpCodes.Ldarg_S, (byte)5),
+            new(OpCodes.Call, AccessTools.DeclaredMethod(typeof(HotKernelBridge), nameof(ApplyEnemyMaxHpOnSpawn))),
+        ]);
+        return code;
+    }
+
+    private static void ApplyEnemyMaxHpOnSpawn(ref CombatHotState s, ref HotColdSidecar? cold,
+        HotRules rules, HotExecScratch scratch, byte newEnemySlot, byte newOwnerSlot)
     {
         if (!CapturedRules.TryGetValue(rules.RulesSnapshot, out CombatEffects? effects))
             return;
@@ -987,6 +1091,8 @@ internal static partial class HotKernelBridge
         ApplyEnemyMaxHpScale(ref enemy, rules, scale);
         if (effects.Powers.TankEngineSlot >= 0)
             InitializeSpawnedTankEngine(ref s, effects.Powers.TankEngineSlot, newEnemySlot, baseHp, scale != 1m);
+        if (effects.Powers.EntomancerHpMultiplier.HasValue && enemy.CurrentHp > 0 && !scratch.NeedsChoice)
+            HotCombatEngine.ApplyPowerById(ref s, ref cold, rules, scratch, newOwnerSlot, newOwnerSlot, HotPowerId.PersonalHivePower, 1);
     }
 
     private static void ApplyEnemyMaxHpScale(ref HotCreature vital, HotRules rules, decimal scale)

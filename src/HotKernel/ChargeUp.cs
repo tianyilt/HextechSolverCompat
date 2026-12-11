@@ -1,14 +1,12 @@
 using CombatSolver.HotKernel;
 using MegaCrit.Sts2.Core.Entities.Powers;
 using MegaCrit.Sts2.Core.Models;
-using MegaCrit.Sts2.Core.Models.Powers;
 
 namespace HextechSolverCompat;
 
 internal static partial class HotKernelBridge
 {
-    private static void ApplyEnemyChargeUp(ref CombatHotState s, ref HotColdSidecar? cold, HotRules rules,
-        HotExecScratch scratch, in HotHookArgs args)
+    private static bool IsEnemyDebuffReceived(in CombatHotState s, HotRules rules, in HotHookArgs args)
     {
         int enemySlot = args.TargetSlot - 3;
         if ((uint)enemySlot >= s.EnemyCount || s.Enemies[enemySlot].Vital.CurrentHp <= 0
@@ -16,14 +14,10 @@ internal static partial class HotKernelBridge
             || _canonicalPowers == null
             || !_canonicalPowers.TryGetValue(rules.Powers[args.PowerDefId].Entry, out PowerModel? power)
             || power is ITemporaryPower || power.GetTypeForAmount(args.Amount) != PowerType.Debuff)
-            return;
+            return false;
 
-        // ApplyPowerRaw preserves the card source flag for the existing Tormentor hook.
-        if (args.Amount < 0 && (!power.AllowNegative || power.GetTypeForAmount(-args.Amount) != PowerType.Buff
-            || args.ActorSlot == args.TargetSlot || (args.ActorSlot == 0xFF && !args.IsCardBlock)))
-            return;
-
-        HotCombatEngine.ApplyPowerById(ref s, ref cold, rules, scratch, args.TargetSlot, args.TargetSlot,
-            HotPowerId.VigorPower, 1);
+        // ApplyPowerRaw carries card-source presence in IsCardBlock for this hook.
+        return args.Amount > 0 || (power.AllowNegative && power.GetTypeForAmount(-args.Amount) == PowerType.Buff
+            && args.ActorSlot != args.TargetSlot && (args.ActorSlot != 0xFF || args.IsCardBlock));
     }
 }

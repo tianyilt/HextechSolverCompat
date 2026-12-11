@@ -8,7 +8,7 @@ internal static partial class HotKernelBridge
     {
         PowerEffects powers = effects.Powers;
         decimal multiplier = effects.StatsMultiplier * powers.GoldenSpatulaMultiplier
-            * powers.AstralHpMultiplier * powers.GoliathHpMultiplier;
+            * powers.AstralHpMultiplier * powers.GoliathHpMultiplier * (powers.EntomancerHpMultiplier ?? 1m);
         if (powers.MindToMatterSlot >= 0)
             multiplier *= 1m + 0.01m * s.RelicStates[powers.MindToMatterSlot].Current;
         return multiplier;

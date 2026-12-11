@@ -10,8 +10,9 @@ namespace HextechSolverCompat;
 
 internal static partial class HotKernelBridge
 {
-    private sealed record PowerEffects(HashSet<(ushort Monster, short Node)>? UnityAttackMoves = null,
-        UniversalScopeEffect? UniversalScope = null, bool EnemyFeyMagic = false, int FeyMagicSlot = -1, string? PlayerDualWieldEntry = null, string? InfernalConduitEntry = null, string? BurnEntry = null, int BurnStacks = 0, int GoldPerDamage = 0,
+    private sealed record PowerEffects(bool EnemyApotheosis = false, bool BigKnife = false, bool EnemyClownCollege = false, int EnemySolidTimeAmount = 0, GrowingStrongerEffect? GrowingStronger = null, bool WhirlwindUpgrade = false, int ChomperDazed = 0,
+        HashSet<(ushort Monster, short Node)>? ChomperMoves = null, string? HittingStrideEntry = null, bool EnemyRecycleBin = false, decimal DeadeyeAimBonus = 0m, decimal DawnRegenPercent = 0m, int CourageTier = 0, decimal? EntomancerHpMultiplier = null, HashSet<(ushort Monster, short Node)>? UnityAttackMoves = null,
+        KingdomArmyEffect? KingdomArmy = null, UniversalScopeEffect? UniversalScope = null, bool EnemyFeyMagic = false, int FeyMagicSlot = -1, string? PlayerDualWieldEntry = null, string? InfernalConduitEntry = null, string? BurnEntry = null, int BurnStacks = 0, int GoldPerDamage = 0,
         ushort BurnDefId = 0, ushort SlowDefId = 0, ushort TemporarySlowDefId = 0, int FrostSlot = -1,
         int VeilStacks = 0, int[]? DragonFruitHp = null, decimal HextechGoldMultiplier = 1m,
         int FinalFormTier = 0, int FinalFormSlot = -1, ushort PlatingDefId = 0,
@@ -26,6 +27,7 @@ internal static partial class HotKernelBridge
         HotOrbId[]? VoltaicHistory = null, int VoltaicSlot = -1,
         int EnemyDamageSlot = -1, ushort BloodPactDefId = 0,
         TarotClothEffect? TarotCloth = null, ushort EnemyBufferDefId = 0,
+        string? BladeWaltzEntry = null, string? ClawUpgradeEntry = null,
         bool TrickMagic = false, string? TrickMagicEntry = null, ushort AttackReplayDefId = 0, ushort TrickBufferDefId = 0,
         string? MasterOfDualityEntry = null, bool QueenConsumed = false, int QueenSlot = -1,
         string? FuriousGlareEntry = null, decimal FuriousGlareStrength = 0m, decimal GoldenSpatulaMultiplier = 1m,
@@ -50,9 +52,13 @@ internal static partial class HotKernelBridge
         string? MixedFeelingsEntry = null, int MixedFeelingsJoyCount = 0,
         string? ViolentChordEntry = null, int LeafSlimeInterval = 0, bool LeafSlimeConsumed = false, int LeafSlimeSlot = -1,
         string? PreparedForgeEntry = null, int PreparedForgeDraw = 0,
+        string? BodyguardUpgradeEntry = null, int SoulFyshBeckons = 0,
+        string? TauntEntry = null, int TauntDraw = 0,
+        string? BrandEntry = null, decimal BrandPercent = 0m, byte[]? BrandSlots = null,
+        string? SoulUpgradeEntry = null, int SoulUpgradeEnergy = 0,
         decimal MountainBlockPercent = 0m, string? EurekaEntry = null, int EurekaEnergy = 0,
         bool ScrollOfBiting = false, int? AeonglassWithers = null,
-        string? DuffsVintageEntry = null, int DuffsVintageReduction = 0, int PlayerReforgedHelmetCount = 0,
+        int EnemyDuffsVintageThreshold = 0, string? DuffsVintageEntry = null, int DuffsVintageReduction = 0, int PlayerReforgedHelmetCount = 0,
         MindOverMatterEffect? PlayerMindOverMatter = null,
         int TanksShieldBlock = 0, bool MountainSoul = false, bool CorrosiveWaveUpgrade = false, string? VenerateUpgradeEntry = null, string? RallyingCallEntry = null,
         int NightstalkingDraws = -1, int NightstalkingSlot = -1, GalacticGiftEffect? GalacticGift = null, bool EnemySpinToWin = false, bool EnemyChargeUp = false, HopperEffect? Hopper = null, bool JackpotUpgrade = false,
@@ -89,6 +95,8 @@ internal static partial class HotKernelBridge
     {
         var capture = _capture!;
         PowerEffects powers = capture.Effects.Powers;
+        if (powers.KingdomArmy is { } army)
+            DefineKingdomArmy(ctx, army);
         if (powers.UniversalScope is { } scope)
         {
             int index = ctx.Relics.FindIndex(def => def.Entry == scope.Entry);
@@ -134,6 +142,15 @@ internal static partial class HotKernelBridge
                 throw Unsupported("Upgrade: Misery definition could not be captured");
             ctx.Relics[index] = CreateBridgeRelic((ushort)index, misery, HotHookMask.AfterCardPlayed, false);
         }
+        if (powers.BigKnife)
+            DefineBigKnife(ctx);
+        if (powers.ChomperDazed > 0)
+            ctx.EnsureCanonicalCardDef(ModelDb.Card<Dazed>());
+        if (powers.EntomancerHpMultiplier.HasValue)
+        {
+            ctx.EnsurePowerDef(ModelDb.Power<PersonalHivePower>());
+            ctx.EnsureCanonicalCardDef(ModelDb.Card<Dazed>());
+        }
         if (powers.FossilSuck > 0)
             ctx.EnsurePowerDef(ModelDb.Power<SuckPower>());
         if (powers.TestSubjectPainfulStabs > 0)
@@ -145,19 +162,22 @@ internal static partial class HotKernelBridge
             ctx.EnsurePowerDef(ModelDb.Power<EnragePower>());
         if (powers.Hopper is { } hopper)
             AddHopperState(ctx, ref hot, activeRelics, activeRelicDefIds, capture.Modifier!, hopper);
+        if (powers.EnemyChargeUp || powers.CourageTier > 0)
+            _canonicalPowers ??= ModelDb.AllPowers.ToDictionary(power => power.Id.Entry, StringComparer.Ordinal);
         if (powers.EnemyChargeUp)
         {
             AddEnemyProcSlot(ctx, ref hot, activeRelics, activeRelicDefIds,
                 "HEXTECH_COMPAT_ENEMY_CHARGE_UP", HotHookMask.AfterPowerAmountChanged, 0);
             ctx.EnsurePowerDef(ModelDb.Power<VigorPower>());
-            _canonicalPowers ??= ModelDb.AllPowers.ToDictionary(power => power.Id.Entry, StringComparer.Ordinal);
         }
         if (powers.EnemySpinToWin)
         {
             ctx.EnsurePowerDef(ModelDb.Power<EnergyNextTurnPower>());
             ctx.EnsurePowerDef(ModelDb.Power<DrawCardsNextTurnPower>());
         }
-        if (powers.EnemyOwl || powers.EnemyGlobeHead)
+        if (powers.GrowingStronger is { } stronger)
+            DefineGrowingStronger(ctx, stronger);
+        if (powers.EnemyOwl || powers.EnemyGlobeHead || powers.EnemySolidTimeAmount > 0)
             powers = DefineOwlAndGlobeHeadPowers(ctx, powers);
         if (powers.PlayerEightPennyEntry is { } gate)
         {
@@ -197,6 +217,14 @@ internal static partial class HotKernelBridge
             ctx.EnsurePowerDef(ModelDb.Power<ArtifactPower>());
             powers = powers with { EnemySwiftSlot = AddEnemyProcSlot(ctx, ref hot, activeRelics, activeRelicDefIds,
                 "HEXTECH_COMPAT_ENEMY_SWIFT_AND_SAFE", HotHookMask.AfterCardDrawn, powers.EnemySwiftDraws) };
+        }
+        if (powers.HittingStrideEntry is { } stride)
+        {
+            int index = ctx.Relics.FindIndex(def => def.Entry == stride);
+            if (index < 0)
+                throw Unsupported("Hitting Stride definition could not be captured");
+            ctx.Relics[index] = CreateBridgeRelic((ushort)index, stride, HotHookMask.AfterSideTurnStart, false);
+            ctx.EnsurePowerDef(ModelDb.Power<AimPower>());
         }
         if (powers.SummonForge != null)
             ctx.EnsurePowerDef(ModelDb.Power<DieForYouPower>());
@@ -336,6 +364,8 @@ internal static partial class HotKernelBridge
             powers = powers with { QueenSlot = AddEnemyProcSlot(ctx, ref hot, activeRelics, activeRelicDefIds,
                 "HEXTECH_COMPAT_QUEEN", HotHookMask.BeforeSideTurnStart, powers.QueenConsumed ? 1 : 0) };
         }
+        if (powers.BladeWaltzEntry != null)
+            ctx.EnsurePowerDef(ModelDb.Power<IntangiblePower>());
         if (powers.TrickMagic)
             powers = AddTrickMagicRules(ctx, powers);
         if (powers.PlayerMindOverMatter is { } playerMind)
@@ -346,6 +376,36 @@ internal static partial class HotKernelBridge
             if (index < 0)
                 throw Unsupported("Duff's Vintage definition could not be captured");
             ctx.Relics[index] = CreateBridgeRelic((ushort)index, vintage, HotHookMask.BeforeTurnEnd, false);
+        }
+        if (powers.TauntEntry is { } taunt)
+        {
+            int index = ctx.Relics.FindIndex(def => def.Entry == taunt);
+            if (index < 0)
+                throw Unsupported("Taunt definition could not be captured");
+            ctx.Relics[index] = CreateBridgeRelic((ushort)index, taunt, HotHookMask.AfterPowerAmountChanged, false);
+        }
+        if (powers.BodyguardUpgradeEntry is { } bodyguard)
+        {
+            int index = ctx.Relics.FindIndex(def => def.Entry == bodyguard);
+            if (index < 0)
+                throw Unsupported("Upgrade: Bodyguard definition could not be captured");
+            ctx.Relics[index] = CreateBridgeRelic((ushort)index, bodyguard, HotHookMask.AfterCardPlayed, false);
+        }
+        if (powers.BrandEntry is { } brand)
+        {
+            int index = ctx.Relics.FindIndex(def => def.Entry == brand);
+            if (index < 0)
+                throw Unsupported("Upgrade: Brand definition could not be captured");
+            ctx.Relics[index] = CreateBridgeRelic((ushort)index, brand, HotHookMask.AfterCardPlayed, true);
+            powers = powers with { BrandSlots = activeRelics.Where(relic => relic.RelicDefId == index)
+                .Select(relic => relic.StateSlot).ToArray() };
+        }
+        if (powers.SoulUpgradeEntry is { } soulUpgrade)
+        {
+            int index = ctx.Relics.FindIndex(def => def.Entry == soulUpgrade);
+            if (index < 0)
+                throw Unsupported("Upgrade: Soul definition could not be captured");
+            ctx.Relics[index] = CreateBridgeRelic((ushort)index, soulUpgrade, HotHookMask.AfterCardPlayed, false);
         }
         if (powers.EurekaEntry is { } eureka)
         {
@@ -360,6 +420,13 @@ internal static partial class HotKernelBridge
             if (index < 0)
                 throw Unsupported("Prepared Forger definition could not be captured");
             ctx.Relics[index] = CreateBridgeRelic((ushort)index, prepared, HotHookMask.ModifyHandDraw, false);
+        }
+        if (powers.ClawUpgradeEntry is { } claw)
+        {
+            int index = ctx.Relics.FindIndex(def => def.Entry == claw);
+            if (index < 0)
+                throw Unsupported("Upgrade: Claw definition could not be captured");
+            ctx.Relics[index] = CreateBridgeRelic((ushort)index, claw, HotHookMask.AfterCardPlayed, false);
         }
         if (powers.ViolentChordEntry is { } chord)
         {
@@ -402,7 +469,7 @@ internal static partial class HotKernelBridge
         if (powers.VoltaicHistory is { } history)
             powers = powers with { VoltaicSlot = AddVoltaicHistory(ctx, ref hot, activeRelics, activeRelicDefIds, history) };
         if ((capture.Effects.Enemy & (EnemyEffects.BloodPact | EnemyEffects.EscapePlan | EnemyEffects.Tormentor | EnemyEffects.Porcupine | EnemyEffects.Repulsor)) != 0
-            || powers.MountainSoul || powers.SpeedDemonBlockPercent > 0m)
+            || powers.MountainSoul || powers.SpeedDemonBlockPercent > 0m || powers.CourageTier > 0 || powers.DawnRegenPercent > 0m || powers.EnemyClownCollege)
             powers = AddEnemyDamageState(ctx, ref hot, activeRelics, activeRelicDefIds, capture, powers);
         if (powers.Archmage is { } archmage)
         {
@@ -619,8 +686,14 @@ internal static partial class HotKernelBridge
         {
             if ((effects.Enemy & EnemyEffects.Tormentor) != 0)
                 ApplyTormentor(ref s, ref cold, rules, scratch, in args, powers);
-            if (powers.EnemyChargeUp)
-                ApplyEnemyChargeUp(ref s, ref cold, rules, scratch, in args);
+            if ((powers.EnemyChargeUp || powers.CourageTier > 0) && IsEnemyDebuffReceived(in s, rules, in args))
+            {
+                if (powers.CourageTier > 0)
+                    ApplyEnemyCourage(ref s, ref cold, rules, scratch, args.TargetSlot, powers);
+                if (powers.EnemyChargeUp && !scratch.NeedsChoice)
+                    HotCombatEngine.ApplyPowerById(ref s, ref cold, rules, scratch, args.TargetSlot, args.TargetSlot,
+                        HotPowerId.VigorPower, 1);
+            }
             return;
         }
         if (hook == HotHookMask.AfterCardPlayed)
@@ -638,6 +711,9 @@ internal static partial class HotKernelBridge
         if (powers.PorcupineThorns > 0 && !scratch.NeedsChoice
             && hook is HotHookMask.BeforeTurnEnd or HotHookMask.BeforeSideTurnStart)
             RetirePorcupineThorns(ref s, ref cold, rules, scratch, powers.EnemyDamageSlot);
+        if (hook == HotHookMask.BeforeTurnEnd && args.Side == HotCombatSide.Player && !scratch.NeedsChoice
+            && powers.EnemyDuffsVintageThreshold > 0 && s.Player.CurrentHp > 0)
+            ApplyEnemyDuffsVintage(ref s, ref cold, rules, powers.EnemyDuffsVintageThreshold);
         if (scratch.NeedsChoice || hook == HotHookMask.BeforeTurnEnd)
             return;
         if (hook == HotHookMask.BeforeSideTurnStart && args.Side == HotCombatSide.Player && powers.ProteinShakeSlot >= 0)

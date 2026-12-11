@@ -3,23 +3,23 @@
   "name": "HextechRunes × CombatSolver | 海克斯兼容补丁",
   "author": "HextechSolverCompat contributors",
   "description": "Limited single-player compatibility with the Workshop versions of CombatSolver and HextechRunes. See the README for supported effects.",
-  "version": "0.2.122",
+  "version": "0.2.146",
   "has_dll": true,
   "has_pck": false,
   "affects_gameplay": false,
-  "min_game_version": "0.114.0",
+  "min_game_version": "0.115.0",
   "dependencies": [
     {
       "id": "HextechRunes",
-      "min_version": "0.10.3"
+      "min_version": "0.10.5"
     },
     {
       "id": "CombatSolver",
-      "min_version": "1.0.9"
+      "min_version": "1.1.1"
     },
     {
       "id": "STS2-RitsuLib",
-      "min_version": "0.6.16"
+      "min_version": "0.6.19"
     }
   ]
 }

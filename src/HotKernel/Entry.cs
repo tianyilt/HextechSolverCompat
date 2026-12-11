@@ -15,17 +15,14 @@ public static class Entry
     {
         try
         {
-            CheckBinary(typeof(AbstractModel).Assembly, "game 0.114.0 (Windows)",
-                "DDCEB87905B6096DEB7BE975922E24A53992453675DF26DF545B1C46B1826C5D");
-            CheckBinary(RequireAssembly("CombatSolver"), "CombatSolver 1.0.9",
-                "B6B07A060717CCC1DF6F5A08D24E0231377C4D64BC2EC61AE2D16E9E075EA58F");
-            CheckBinary(RequireAssembly("HextechRunes"), "HextechRunes 0.10.3 or 0.10.4",
-                "95D80C678E939CB1DDE3930ECF4A6848BDADA4288BC57D7E724507F8F055D7E4",
-                "246B95650885E7B58281B85A8ED2E66D131EE85A0A9B51C2C5AC0C32530BFFDA");
-            CheckBinary(RequireAssembly("STS2-RitsuLib.Runtime"), "RitsuLib 0.6.16, 0.6.17 or 0.6.18",
-                "0321A315F0B110267B57F15BC792AE0AFA95B0059C125E696EEF48A4F56C39F4",
-                "A3724D5A9CBA92BEC490732437C31AD1DE97B6EA563FF06FAF9707E395F8DF27",
-                "881C42AAD535186715B0565BC8D0F41741E468139CD2527EB1218E77D07C5886");
+            CheckBinary(typeof(AbstractModel).Assembly, "game 0.115.0 (Windows)",
+                "395DC11003EA6ABED934D9CE13CEC62C151715B30399A0D7805978A4E3BDBBF0");
+            CheckBinary(RequireAssembly("CombatSolver"), "CombatSolver 1.1.1",
+                "9B58B2285348D4763FCAE18B36FE1A342E2D6EFE92853812A1F1955AC7C05CA5");
+            CheckBinary(RequireAssembly("HextechRunes"), "HextechRunes 0.10.5",
+                "BB7C74E2BCC4324A6A6B4EA7A46A6084B2081634C298BEE0CFB8259A5BFE1780");
+            CheckBinary(RequireAssembly("STS2-RitsuLib.Runtime"), "RitsuLib 0.6.19",
+                "18F9E9B85B6DC915523FA7699A9E133AE0D3286F17606BDCE597CE3E2FCCBA3A");
             InstallPatches();
             Log.Info("[HextechSolverCompat] Managed HotKernel bridge ready.");
         }
@@ -45,7 +42,14 @@ public static class Entry
         }
         catch
         {
-            harmony.UnpatchAll(harmony.Id);
+            try
+            {
+                harmony.UnpatchAll(harmony.Id);
+            }
+            catch (Exception rollbackError)
+            {
+                Log.Error($"[HextechSolverCompat] Patch rollback failed: {rollbackError}");
+            }
             throw;
         }
     }

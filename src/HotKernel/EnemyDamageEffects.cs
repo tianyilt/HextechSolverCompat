@@ -20,7 +20,11 @@ internal static partial class HotKernelBridge
     private const int MountainPreviousTurn = 1 << 8;
     private const int MountainDamaged = 1 << 9;
     private const int SpeedDemonPending = 1 << 10;
-    private const int PorcupineThornsShift = 11;
+    private const int CourageCountIncrement = 1 << 11;
+    private const int CourageCountMask = 3 * CourageCountIncrement;
+    private const int DawnTriggered = 1 << 13;
+    private const int ClownCollegeTriggered = 1 << 14;
+    private const int PorcupineThornsShift = 15;
 
     private static PowerEffects AddEnemyDamageState(HotRootBuilder.BuilderContext ctx, ref CombatHotState hot,
         List<HotActiveRelic> activeRelics, List<ushort> activeRelicDefIds, RootCapture capture, PowerEffects powers)
@@ -47,15 +51,19 @@ internal static partial class HotKernelBridge
         if (powers.PorcupineThorns > 0)
             ctx.EnsurePowerDef(ModelDb.Power<ThornsPower>());
 
-        if (powers.RepulsorSlippery > 0)
+        if (powers.DawnRegenPercent > 0m)
+            ctx.EnsurePowerDef(ModelDb.Power<RegenPower>());
+        if (powers.CourageTier > 0)
+            ctx.EnsurePowerDef(ModelDb.Power<PlatingPower>());
+        if (powers.RepulsorSlippery > 0 || powers.EnemyClownCollege)
             ctx.EnsurePowerDef(ModelDb.Power<SlipperyPower>());
 
         int start = hot.RelicStateCount;
         var tracking = capture.Modifier!.CombatTracking;
         HotHookMask hooks = HotHookMask.BeforeSideTurnStart;
-        if (bloodPact || escapePlan || powers.PorcupineThorns > 0 || powers.RepulsorSlippery > 0 || powers.MountainSoul)
+        if (bloodPact || escapePlan || powers.PorcupineThorns > 0 || powers.RepulsorSlippery > 0 || powers.MountainSoul || powers.DawnRegenPercent > 0m || powers.EnemyClownCollege)
             hooks |= HotHookMask.AfterDamageReceived;
-        if (tormentor)
+        if (tormentor || powers.CourageTier > 0)
             hooks |= HotHookMask.AfterPowerAmountChanged;
         if (powers.SpeedDemonBlockPercent > 0m)
             hooks |= HotHookMask.AfterDamageGiven;
@@ -77,6 +85,9 @@ internal static partial class HotKernelBridge
                 | (powers.MountainSoul && tracking.MountainSoulDamagedSinceLastTurn.Contains(id) ? MountainDamaged : 0)
                 | (powers.RepulsorSlippery > 0 && tracking.RepulsorTriggered.Contains(id) ? RepulsorTriggered : 0)
                 | (tormentor ? tracking.TormentorProcsThisTurn.GetValueOrDefault(id) * TormentorCountIncrement : 0)
+                | (powers.CourageTier > 0 ? tracking.CourageProcsThisTurn.GetValueOrDefault(id) * CourageCountIncrement : 0)
+                | (powers.DawnRegenPercent > 0m && tracking.DawnTriggered.Contains(id) ? DawnTriggered : 0)
+                | (powers.EnemyClownCollege && tracking.ClownCollegeProcsThisTurn.GetValueOrDefault(id) > 0 ? ClownCollegeTriggered : 0)
                 | (powers.PorcupineThorns > 0
                     ? (tracking.EnemyPorcupineUnblockedHitsThisCombat.GetValueOrDefault(id)
                         % PorcupineEnemyHex.HitsPerTriggerPerPlayer) * PorcupineHitIncrement
@@ -105,7 +116,7 @@ internal static partial class HotKernelBridge
         if (hook == HotHookMask.BeforeSideTurnStart && args.Side == HotCombatSide.Player)
         {
             for (int i = 0; i < HotLimits.MaxEnemies; i++)
-                s.RelicStates[firstSlot + i].Current &= ~(BloodPactCountMask | TormentorCountMask);
+                s.RelicStates[firstSlot + i].Current &= ~(BloodPactCountMask | TormentorCountMask | CourageCountMask | ClownCollegeTriggered);
             if (escapePlan)
                 for (int i = 0; i < s.RosterCount && !scratch.NeedsChoice; i++)
                     ApplyEscapePlan(ref s, ref cold, rules, scratch, s.ActiveEnemyRoster[i], firstSlot);
@@ -133,6 +144,23 @@ internal static partial class HotKernelBridge
         ref HotRelicState tracking = ref GetEnemyDamageState(ref s, enemySlot, firstSlot);
         if (effects.Powers.MountainSoul)
             tracking.Current |= MountainDamaged;
+        if (effects.Powers.EnemyClownCollege && (tracking.Current & ClownCollegeTriggered) == 0)
+        {
+            tracking.Current |= ClownCollegeTriggered;
+            HotCombatEngine.ApplyPowerById(ref s, ref cold, rules, scratch, args.TargetSlot, args.TargetSlot,
+                HotPowerId.SlipperyPower, 1);
+        }
+        if (effects.Powers.DawnRegenPercent > 0m && (tracking.Current & DawnTriggered) == 0)
+        {
+            ref readonly HotCreature dawnTarget = ref s.Enemies[enemySlot].Vital;
+            if (dawnTarget.CurrentHp * 2L < dawnTarget.MaxHp)
+            {
+                tracking.Current |= DawnTriggered;
+                int regen = HextechEnemyHexContext.FractionOfMaxHp(dawnTarget.MaxHp, effects.Powers.DawnRegenPercent);
+                HotCombatEngine.ApplyPowerById(ref s, ref cold, rules, scratch, args.TargetSlot, args.TargetSlot,
+                    HotPowerId.RegenPower, regen);
+            }
+        }
         ushort blood = effects.Powers.BloodPactDefId;
         if (blood != 0 && (tracking.Current & BloodPactCountMask) < 2)
         {
@@ -193,6 +221,19 @@ internal static partial class HotKernelBridge
             if (scratch.NeedsChoice)
                 return;
         }
+    }
+
+    private static void ApplyEnemyCourage(ref CombatHotState s, ref HotColdSidecar? cold, HotRules rules,
+        HotExecScratch scratch, byte target, PowerEffects powers)
+    {
+        int enemySlot = target - 3;
+        ref HotRelicState tracking = ref GetEnemyDamageState(ref s, enemySlot, powers.EnemyDamageSlot);
+        if ((tracking.Current & CourageCountMask) >= 2 * CourageCountIncrement)
+            return;
+
+        tracking.Current += CourageCountIncrement;
+        int plating = CourageOfColossusEnemyHex.ResolvePlating(s.Enemies[enemySlot].Vital.MaxHp, powers.CourageTier);
+        HotCombatEngine.ApplyPowerById(ref s, ref cold, rules, scratch, target, target, HotPowerId.PlatingPower, plating);
     }
 
     private static void ApplySpeedDemonBlock(ref CombatHotState s, ref HotColdSidecar? cold, HotRules rules,

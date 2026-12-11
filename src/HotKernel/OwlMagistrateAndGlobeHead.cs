@@ -17,7 +17,7 @@ internal static partial class HotKernelBridge
             powers = powers with { HextechSoarDefId = id };
         }
 
-        if (powers.EnemyGlobeHead)
+        if (powers.EnemyGlobeHead || powers.EnemySolidTimeAmount > 0)
         {
             ushort id = ctx.EnsurePowerDef(ModelDb.Power<HextechGalvanicPower>());
             SetOpeningPowerHooks(ctx, id, HotHookMask.AfterCardEnteredCombat | HotHookMask.AfterCardPlayed);
