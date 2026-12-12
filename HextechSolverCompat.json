@@ -3,7 +3,7 @@
   "name": "HextechRunes × CombatSolver | 海克斯兼容补丁",
   "author": "HextechSolverCompat contributors",
   "description": "Limited single-player compatibility with the Workshop versions of CombatSolver and HextechRunes. See the README for supported effects.",
-  "version": "0.2.146",
+  "version": "0.2.155",
   "has_dll": true,
   "has_pck": false,
   "affects_gameplay": false,

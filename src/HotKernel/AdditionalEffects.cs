@@ -115,7 +115,8 @@ internal static partial class HotKernelBridge
             enemyHooks |= HotHookMask.BeforeTurnEnd;
         if ((capture.Effects.Enemy & EnemyEffects.SomethingForNothing) != 0)
             enemyHooks |= HotHookMask.ModifyCardPlayResultLocation;
-        if (capture.Effects.OmniDragonSoul is { Tier: > 0 } || (capture.Effects.Enemy & (EnemyEffects.Sturdy | EnemyEffects.HandOfBaron)) != 0)
+        if (capture.Effects.Powers.EnemyFeyMagic || capture.Effects.OmniDragonSoul is { Tier: > 0 }
+            || (capture.Effects.Enemy & (EnemyEffects.Sturdy | EnemyEffects.HandOfBaron)) != 0)
             enemyHooks |= HotHookMask.BeforeSideTurnStart;
         if ((capture.Effects.Enemy & (EnemyEffects.MirrorReflection | EnemyEffects.CorruptHeart)) != 0
             || capture.Effects.Powers.EnemyApotheosis || capture.Effects.Powers.TanksShieldBlock > 0 || capture.Effects.Powers.EnemySolidTimeAmount > 0)
@@ -127,7 +128,8 @@ internal static partial class HotKernelBridge
             ctx.EnsureCanonicalCardDef(ModelDb.Card<Beckon>());
         if (capture.Effects.Powers.AeonglassWithers > 0)
             ctx.EnsureCanonicalCardDef(ModelDb.Card<Wither>());
-        if ((capture.Effects.Enemy & EnemyEffects.Goldrend) != 0)
+        if ((capture.Effects.Enemy & EnemyEffects.Goldrend) != 0 || capture.Effects.Powers.EnemyBloodthirstFraction > 0m
+            || capture.Effects.Powers.EnemyShrinkRay || capture.Effects.Powers.EnemyFirebrand)
             enemyHooks |= HotHookMask.AfterDamageGiven;
         if (capture.Effects.Powers.SingularityAI != null)
             EnsureEnemyStatusCards(ctx);
@@ -268,6 +270,12 @@ internal static partial class HotKernelBridge
     {
         ApplyUniversalScope(ref s, ref cold, rules, scratch, hook, activeRelicIdx, in args);
         ApplyPlayerDualWield(rules, hook, activeRelicIdx, ref args);
+        if (hook == HotHookMask.BeforeHandDraw)
+            ApplyColorDiscovery(ref s, ref cold, rules, scratch, activeRelicIdx, in args);
+        if (hook == HotHookMask.ModifyHandDraw)
+            ApplyGiantSlayerDraw(rules, activeRelicIdx, ref args);
+        if (hook == HotHookMask.AfterDamageGiven)
+            ApplyPlayerBloodthirst(ref s, ref cold, rules, scratch, activeRelicIdx, in args);
         ApplyGrowingStronger(ref s, ref cold, rules, scratch, hook, activeRelicIdx, in args);
         if (hook == HotHookMask.AfterCardPlayed && args.ActorSlot == 0 && s.Player.CurrentHp > 0 && !scratch.NeedsChoice
             && args.CardDefId > 0 && args.CardDefId < rules.Cards.Length && rules.Cards[args.CardDefId].CardId == HotCustomCardId.Brand
@@ -339,6 +347,11 @@ internal static partial class HotKernelBridge
         ApplyRallyingCall(ref s, ref cold, rules, scratch, hook, activeRelicIdx, in args);
         ApplyHeavenlyDrill(ref s, ref cold, rules, scratch, hook, activeRelicIdx, in args);
         ApplyClawUpgrade(ref s, rules, hook, activeRelicIdx, in args);
+        ApplyMadScientist(ref s, rules, hook, activeRelicIdx, in args);
+        if (hook == HotHookMask.AfterSideTurnStart && args.Side == HotCombatSide.Player && args.ActorSlot == 0)
+            ApplyHappyAccident(ref s, ref cold, rules, scratch, activeRelicIdx);
+        if (hook == HotHookMask.AfterOrbChanneled)
+            ApplyOrbSymbiosis(ref s, ref cold, rules, scratch, activeRelicIdx, in args);
         ApplyViolentChordUpgrade(ref s, ref cold, rules, scratch, hook, activeRelicIdx, in args);
         if (hook == HotHookMask.AfterCardGenerated && args.ActorSlot == 0 && s.Player.CurrentHp > 0
             && (uint)args.CardIdx < (uint)s.TotalCardCount && args.CardDefId > 0
@@ -887,8 +900,13 @@ internal static partial class HotKernelBridge
             return;
         }
 
-        if (args.Side != HotCombatSide.Player || s.Player.CurrentHp <= 0
-            || effects.OmniDragonSoul is not { Tier: > 0 } omni)
+        if (args.Side != HotCombatSide.Player || s.Player.CurrentHp <= 0)
+            return;
+
+        if (effects.Powers.FeyMagicSlot >= 0)
+            ApplyEnemyFeyMagic(ref s, ref cold, rules, scratch, hook, in args, effects.Powers.FeyMagicSlot);
+
+        if (scratch.NeedsChoice || effects.OmniDragonSoul is not { Tier: > 0 } omni)
             return;
 
         int roll = StableOmniDragonSoulIndex(omni, s.RoundNumber);

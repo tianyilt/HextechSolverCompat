@@ -24,7 +24,8 @@ internal static partial class HotKernelBridge
     private const int CourageCountMask = 3 * CourageCountIncrement;
     private const int DawnTriggered = 1 << 13;
     private const int ClownCollegeTriggered = 1 << 14;
-    private const int PorcupineThornsShift = 15;
+    private const int DevilsDanceTriggered = 1 << 15;
+    private const int PorcupineThornsShift = 16;
 
     private static PowerEffects AddEnemyDamageState(HotRootBuilder.BuilderContext ctx, ref CombatHotState hot,
         List<HotActiveRelic> activeRelics, List<ushort> activeRelicDefIds, RootCapture capture, PowerEffects powers)
@@ -65,7 +66,7 @@ internal static partial class HotKernelBridge
             hooks |= HotHookMask.AfterDamageReceived;
         if (tormentor || powers.CourageTier > 0)
             hooks |= HotHookMask.AfterPowerAmountChanged;
-        if (powers.SpeedDemonBlockPercent > 0m)
+        if (powers.SpeedDemonBlockPercent > 0m || powers.DevilsDanceHealPercent > 0m)
             hooks |= HotHookMask.AfterDamageGiven;
         if (powers.PorcupineThorns > 0)
             hooks |= HotHookMask.BeforeTurnEnd;
@@ -81,6 +82,7 @@ internal static partial class HotKernelBridge
                 (bloodPact ? tracking.BloodPactProcsThisTurn.GetValueOrDefault(id) : 0)
                 | (escapePlan && tracking.EscapePlanTriggered.Contains(id) ? EscapedThreshold : 0)
                 | (powers.SpeedDemonBlockPercent > 0m && tracking.SpeedDemonPending.Contains(id) ? SpeedDemonPending : 0)
+                | (powers.DevilsDanceHealPercent > 0m && tracking.DevilsDanceTriggeredThisTurn.Contains(id) ? DevilsDanceTriggered : 0)
                 | (powers.MountainSoul && tracking.MountainSoulHasPreviousTurn.Contains(id) ? MountainPreviousTurn : 0)
                 | (powers.MountainSoul && tracking.MountainSoulDamagedSinceLastTurn.Contains(id) ? MountainDamaged : 0)
                 | (powers.RepulsorSlippery > 0 && tracking.RepulsorTriggered.Contains(id) ? RepulsorTriggered : 0)
@@ -102,6 +104,12 @@ internal static partial class HotKernelBridge
     {
         int firstSlot = effects.Powers.EnemyDamageSlot;
         bool escapePlan = (effects.Enemy & EnemyEffects.EscapePlan) != 0;
+        if (hook == HotHookMask.AfterDamageGiven && effects.Powers.DevilsDanceHealPercent > 0m
+            && args.ActorSlot >= 3 && args.TargetSlot < 3 && args.UnblockedDamage > 0
+            && HotCombatEngine.IsCreatureSlotValid(in s, args.ActorSlot)
+            && HotCombatEngine.IsCreatureSlotValid(in s, args.TargetSlot)
+            && HotCombatEngine.GetCreatureRef(ref s, args.TargetSlot).CurrentHp > 0)
+            ApplyDevilsDance(ref s, ref cold, rules, scratch, args.ActorSlot, effects.Powers);
         if (effects.Powers.SpeedDemonBlockPercent > 0m)
         {
             if (hook == HotHookMask.AfterDamageGiven && args.ActorSlot >= 3 && args.TargetSlot < 3
@@ -116,7 +124,8 @@ internal static partial class HotKernelBridge
         if (hook == HotHookMask.BeforeSideTurnStart && args.Side == HotCombatSide.Player)
         {
             for (int i = 0; i < HotLimits.MaxEnemies; i++)
-                s.RelicStates[firstSlot + i].Current &= ~(BloodPactCountMask | TormentorCountMask | CourageCountMask | ClownCollegeTriggered);
+                s.RelicStates[firstSlot + i].Current &= ~(BloodPactCountMask | TormentorCountMask | CourageCountMask
+                    | ClownCollegeTriggered | DevilsDanceTriggered);
             if (escapePlan)
                 for (int i = 0; i < s.RosterCount && !scratch.NeedsChoice; i++)
                     ApplyEscapePlan(ref s, ref cold, rules, scratch, s.ActiveEnemyRoster[i], firstSlot);
@@ -194,6 +203,23 @@ internal static partial class HotKernelBridge
             HotCombatEngine.ApplyPowerById(ref s, ref cold, rules, scratch, args.TargetSlot, args.TargetSlot,
                 HotPowerId.SlipperyPower, slippery);
         }
+    }
+
+    private static void ApplyDevilsDance(ref CombatHotState s, ref HotColdSidecar? cold,
+        HotRules rules, HotExecScratch scratch, byte dealerSlot, PowerEffects powers)
+    {
+        int enemySlot = dealerSlot - 3;
+        ref readonly HotCreature dealer = ref s.Enemies[enemySlot].Vital;
+        if ((dealer.Flags & HotCreatureFlags.Alive) == 0)
+            return;
+
+        ref HotRelicState tracking = ref GetEnemyDamageState(ref s, enemySlot, powers.EnemyDamageSlot);
+        if ((tracking.Current & DevilsDanceTriggered) != 0)
+            return;
+
+        tracking.Current |= DevilsDanceTriggered;
+        int heal = HextechEnemyHexContext.FractionOfMaxHp(dealer.MaxHp, powers.DevilsDanceHealPercent);
+        HotCombatEngine.HealCreature(ref s, ref cold, rules, scratch, dealerSlot, heal);
     }
 
     private static void RetirePorcupineThorns(ref CombatHotState s, ref HotColdSidecar? cold,
