@@ -177,7 +177,7 @@ internal static partial class HotKernelBridge
         => model is SwiftAndSafeRune or BigStrengthRune or HeavyHitterRune or TapDanceRune or ForgottenSoulRune
             or BoneGuardRune or BigKnifeRune or GrowingStrongerRune or HittingStrideRune or DeadeyeRune or KingdomArmyRune or UniversalScopeRune or MoreUniversalScopeRune or MostUniversalScopeRune or DualWieldRune or FanTheHammerRune or InfiniteLoopRune or EurekaRune or DeviantCognitionRune or BurningInterestRune or InfernalConduitRune or TauntRune or BodyguardUpgradeRune or SoulUpgradeRune or WhirlwindUpgradeRune or MadScientistRune or OrbSymbiosisRune or HappyAccidentRune or ClawUpgradeRune or BrandUpgradeRune or ExplosionArtRune
             or BlockForge or PreparedForge or VigorForge or SummonForge or SummonForthRune or StarsForge or SilverStarsForge or CantTouchThisRune or CorruptedBranchRune
-            or UltimateRefreshRune or HastyScribbleRune or FirstAidKitRune or UnbrokenSongRune or MyShiniesUpgradeRune or FeedUpgradeRune or DefendUpgradeRune or EightPennyGateRune or PrecisionCognitionRune or DrawYourSwordRune or CoreOverloadRune or VoltaicUpgradeRune or TarotClothRune or BladeWaltzRune or BloodthirstRune or ColorDiscoveryRune or GiantSlayerRune or ClownCollegeRune or MixedFeelingsRune or ViolentChordUpgradeRune
+            or UltimateRefreshRune or HastyScribbleRune or FirstAidKitRune or UnbrokenSongRune or MyShiniesUpgradeRune or FeedUpgradeRune or DefendUpgradeRune or EightPennyGateRune or PrecisionCognitionRune or DrawYourSwordRune or CoreOverloadRune or VoltaicUpgradeRune or TarotClothRune or BladeWaltzRune or BloodthirstRune or ColorDiscoveryRune or GiantSlayerRune or PactsEndUpgradeRune or ScaredStiffRune or LifeFlowRune or ClownCollegeRune or MixedFeelingsRune or ViolentChordUpgradeRune
             or BackToBasicsRune or CircleOfDeathRune or PartingShotRune or MasterOfDualityRune or FuriousGlareRune or CorpseExplosionRune or ShrinkRayRune or GrandFinaleUpgradeRune or SkyDrillUpgradeRune or VenerateUpgradeRune or GalacticGiftRune or RallyingCallRune or CorrosiveWaveUpgradeRune or JackpotUpgradeRune or OblivionUpgradeRune or MiseryUpgradeRune
             // Combat entry and BeforeCombatStart effects are already in the live root, even at turn-one setup.
             or BadgeBrothersRune or BeginningAndEndRune or EasyDoesItRune or ForbiddenGrimoireRune or GhostFormRune
@@ -297,7 +297,7 @@ internal static partial class HotKernelBridge
                     MonsterHexKind.RecycleBin => EnemyEffects.None, // Captured as a shuffle-order modifier.
                     MonsterHexKind.DuffsVintage => EnemyEffects.None, // Captured as hand retention and a cost increase.
                     MonsterHexKind.RedEnvelope => EnemyEffects.None, // Natural gold rewards are removed natively.
-                    MonsterHexKind.TheForgotten or MonsterHexKind.TheLost => EnemyEffects.None, // Opening stat changes are already in the live root.
+                    MonsterHexKind.TheForgotten or MonsterHexKind.TheLost or MonsterHexKind.KinPriest => EnemyEffects.None, // Opening debuffs are already in the live root.
                     MonsterHexKind.MadScientist => EnemyEffects.None, // Captured as max-HP scaling and Personal Hive.
                     MonsterHexKind.Vantom => EnemyEffects.None, // Opening Slippery is already in the live root.
                     MonsterHexKind.SwiftAndSafe => EnemyEffects.None, // Captured as a draw counter.
@@ -725,6 +725,23 @@ internal static partial class HotKernelBridge
                     if (powers.ColorDiscovery is { } priorDiscovery && !priorDiscovery.Options.SequenceEqual(colorDiscovery.Options))
                         throw Unsupported("Color Discovery copies have different option pools");
                     powers = powers with { ColorDiscovery = colorDiscovery };
+                    break;
+                case ScaredStiffRune scared:
+                    var run = (MegaCrit.Sts2.Core.Runs.RunState)owner.RunState;
+                    powers = powers with { ScaredStiff = new(scared.Id.Entry, HextechStableRandom.PlayerKey(owner),
+                        [run.Rng.StringSeed, "|act:", run.CurrentActIndex.ToString(), "|floor:", run.TotalFloor.ToString()]) };
+                    break;
+                case LifeFlowRune flow:
+                    decimal healFraction = flow.DynamicVars["HealPercent"].BaseValue;
+                    if (powers.LifeFlow is { } existingFlow && existingFlow.HealFraction != healFraction)
+                        throw Unsupported("Life Flow copies have different healing percentages");
+                    powers = powers with { LifeFlow = new(flow.Id.Entry, healFraction) };
+                    break;
+                case PactsEndUpgradeRune pactsEnd:
+                    decimal damagePerExhaust = pactsEnd.DynamicVars["DamagePerExhaust"].BaseValue;
+                    if (powers.PactsEndUpgrade is { } existingPactsEnd && existingPactsEnd.DamagePerExhaust != damagePerExhaust)
+                        throw Unsupported("Upgrade: Pact's End copies have different damage bonuses");
+                    powers = powers with { PactsEndUpgrade = new(pactsEnd.Id.Entry, damagePerExhaust) };
                     break;
                 case GiantSlayerRune slayer:
                     var giantSlayer = CaptureGiantSlayer(slayer);
@@ -1162,6 +1179,10 @@ internal static partial class HotKernelBridge
                 text.Append(";hextech_happy_accident=").Append(accident.OrbsPerStatus).Append('/').Append(accident.PlayerKey);
             if (effects.Powers.OrbSymbiosis is { } symbiosis)
                 text.Append(";hextech_orb_symbiosis=").Append(symbiosis.Copies);
+            if (effects.Powers.LifeFlow is { } flow)
+                text.Append(";hextech_life_flow=").Append(flow.HealFraction.ToString(CultureInfo.InvariantCulture));
+            if (effects.Powers.PactsEndUpgrade is { } pactsEnd)
+                text.Append(";hextech_pacts_end=").Append(pactsEnd.DamagePerExhaust.ToString(CultureInfo.InvariantCulture));
             if (effects.Powers.EnemyShrinkRay || effects.Powers.EnemyFirebrand)
                 text.Append(";hextech_enemy_hit_powers=").Append(effects.Powers.EnemyShrinkRay).Append('/').Append(effects.Powers.EnemyFirebrand);
             if (effects.Powers.PlayerGiantSlayer is { } slayer)
@@ -1434,7 +1455,7 @@ internal static partial class HotKernelBridge
     {
         if (relic is UniversalScopeRuneBase && _capture?.Effects.Powers.UniversalScope?.Entry == relic.Id.Entry)
             isStateful = true;
-        if (_capture != null && relic is SwiftAndSafeRune or FanTheHammerRune or CorruptedBranchRune or CircleOfDeathRune or UnbrokenSongRune or InfernalConduitRune or KingdomArmyRune or HappyAccidentRune or ColorDiscoveryRune or BrandUpgradeRune)
+        if (_capture != null && relic is SwiftAndSafeRune or FanTheHammerRune or CorruptedBranchRune or CircleOfDeathRune or UnbrokenSongRune or InfernalConduitRune or KingdomArmyRune or HappyAccidentRune or ColorDiscoveryRune or ScaredStiffRune or BrandUpgradeRune)
             isStateful = true;
     }
 
@@ -1482,6 +1503,8 @@ internal static partial class HotKernelBridge
             __result = new HotRelicState { Current = (int)KingdomArmyOrdinal.GetValue(army)! };
         if (_capture != null && relic is ColorDiscoveryRune discovery)
             __result = new HotRelicState { Current = discovery.SavedOfferedThisCombat ? 1 : 0 };
+        if (_capture != null && relic is ScaredStiffRune scared)
+            __result = new HotRelicState { Current = (int)ScaredStiffOrdinal.GetValue(scared)! };
         if (_capture != null && relic is HappyAccidentRune accident)
             __result = new HotRelicState { Current = (int)HappyAccidentOrdinal.GetValue(accident)! };
         if (_capture != null && relic is InfernalConduitRune conduit)

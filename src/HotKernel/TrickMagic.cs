@@ -33,6 +33,12 @@ internal static partial class HotKernelBridge
         HotCard card = s.Cards[s.PlayStart + playOffsetInPlay];
         HotCardDef def = rules.Cards[card.CardDefId];
         PowerEffects powers = effects.Powers;
+        if (powers.PactsEndUpgrade != null && def.CardId == HotCustomCardId.PactsEnd)
+        {
+            HotCombatEngine.ExecuteAllEnemiesAttack(ref s, ref cold, rules, scratch, s.PlayStart + playOffsetInPlay,
+                def.GetDamage(card.UpgradeLevel, card.Var0Delta), 1, powered: true);
+            return false;
+        }
         if (powers.BigKnife && def.CardId == HotCustomCardId.SovereignBlade
             && HotCombatEngine.GetPowerAmountById(in s, rules, 0, HotPowerId.FanOfKnivesPower) > 0)
         {

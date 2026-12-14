@@ -21,8 +21,10 @@ public static class Entry
                 "9B58B2285348D4763FCAE18B36FE1A342E2D6EFE92853812A1F1955AC7C05CA5");
             CheckBinary(RequireAssembly("HextechRunes"), "HextechRunes 0.10.5",
                 "BB7C74E2BCC4324A6A6B4EA7A46A6084B2081634C298BEE0CFB8259A5BFE1780");
-            CheckBinary(RequireAssembly("STS2-RitsuLib.Runtime"), "RitsuLib 0.6.19",
-                "18F9E9B85B6DC915523FA7699A9E133AE0D3286F17606BDCE597CE3E2FCCBA3A");
+            CheckBinary(RequireAssembly("STS2-RitsuLib.Runtime"), "RitsuLib 0.6.19, 0.6.21, or 0.6.22",
+                "18F9E9B85B6DC915523FA7699A9E133AE0D3286F17606BDCE597CE3E2FCCBA3A",
+                "D0460F21D1076A2D2695A3737C2DA775556B1BD96B7FD57096CD5428E9F1A15A",
+                "EC9C8C8FE816DEE4E11A47E766B25F0117C9A76E8171AC45947A18FEFFDF4C2F");
             InstallPatches();
             Log.Info("[HextechSolverCompat] Managed HotKernel bridge ready.");
         }

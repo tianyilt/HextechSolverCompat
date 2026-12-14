@@ -28,6 +28,7 @@ internal static partial class HotKernelBridge
         int EnemyDamageSlot = -1, ushort BloodPactDefId = 0,
         bool EnemyShrinkRay = false, bool EnemyFirebrand = false, ushort EnemyShrinkDefId = 0,
         ColorDiscoveryEffect? ColorDiscovery = null, GiantSlayerEffect? PlayerGiantSlayer = null,
+        PactsEndUpgradeEffect? PactsEndUpgrade = null, ScaredStiffEffect? ScaredStiff = null, LifeFlowEffect? LifeFlow = null,
         string? PlayerBloodthirstEntry = null, decimal PlayerBloodthirstFraction = 0m, decimal EnemyBloodthirstFraction = 0m,
         TarotClothEffect? TarotCloth = null, ushort EnemyBufferDefId = 0,
         string? BladeWaltzEntry = null, string? ClawUpgradeEntry = null, MadScientistEffect? MadScientist = null,
@@ -493,6 +494,27 @@ internal static partial class HotKernelBridge
             if (index < 0)
                 throw Unsupported("Bloodthirst definition could not be captured");
             ctx.Relics[index] = CreateBridgeRelic((ushort)index, bloodthirst, HotHookMask.AfterDamageGiven, false);
+        }
+        if (powers.ScaredStiff is { } scared)
+        {
+            int index = ctx.Relics.FindIndex(def => def.Entry == scared.Entry);
+            if (index < 0)
+                throw Unsupported("Scared Stiff definition could not be captured");
+            ctx.Relics[index] = CreateBridgeRelic((ushort)index, scared.Entry, HotHookMask.BeforeTurnEnd, true);
+        }
+        if (powers.LifeFlow is { } flow)
+        {
+            int index = ctx.Relics.FindIndex(def => def.Entry == flow.Entry);
+            if (index < 0)
+                throw Unsupported("Life Flow definition could not be captured");
+            ctx.Relics[index] = CreateBridgeRelic((ushort)index, flow.Entry, HotHookMask.AfterCardExhausted, false, canHealPlayer: true);
+        }
+        if (powers.PactsEndUpgrade is { } pactsEnd)
+        {
+            int index = ctx.Relics.FindIndex(def => def.Entry == pactsEnd.Entry);
+            if (index < 0)
+                throw Unsupported("Upgrade: Pact's End definition could not be captured");
+            ctx.Relics[index] = CreateBridgeRelic((ushort)index, pactsEnd.Entry, HotHookMask.ModifyDamageAdditive, false);
         }
         if (powers.ColorDiscovery is { } discovery)
             powers = powers with { ColorDiscovery = DefineColorDiscovery(ctx, discovery) };

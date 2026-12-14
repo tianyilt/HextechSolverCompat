@@ -112,14 +112,14 @@ internal static partial class HotKernelBridge
         _capture = capture with { Effects = capture.Effects with { MikaelSlot = first } };
     }
 
-    private static HotRelicDef CreateBridgeRelic(ushort id, string entry, HotHookMask hook, bool stateful) => new()
+    private static HotRelicDef CreateBridgeRelic(ushort id, string entry, HotHookMask hook, bool stateful, bool canHealPlayer = false) => new()
     {
         DefId = id,
         Entry = entry,
         HookMask = hook,
         IsStateful = stateful,
         IsTracked = false,
-        CanHealPlayer = false,
+        CanHealPlayer = canHealPlayer,
         CanGenerateUnknown = false,
     };
 

@@ -270,6 +270,8 @@ internal static partial class HotKernelBridge
     {
         ApplyUniversalScope(ref s, ref cold, rules, scratch, hook, activeRelicIdx, in args);
         ApplyPlayerDualWield(rules, hook, activeRelicIdx, ref args);
+        if (hook == HotHookMask.ModifyDamageAdditive)
+            ApplyPactsEndDamageBonus(in s, rules, activeRelicIdx, ref args);
         if (hook == HotHookMask.BeforeHandDraw)
             ApplyColorDiscovery(ref s, ref cold, rules, scratch, activeRelicIdx, in args);
         if (hook == HotHookMask.ModifyHandDraw)
@@ -486,8 +488,13 @@ internal static partial class HotKernelBridge
         if (hook is HotHookMask.AfterBlockGained or HotHookMask.AfterHeal)
             DispatchCircleOfDeath(ref s, ref cold, rules, scratch, hook, activeRelicIdx, in args);
 
+        if (hook == HotHookMask.BeforeTurnEnd && args.Side == HotCombatSide.Player)
+            ApplyScaredStiff(ref s, ref cold, rules, scratch, activeRelicIdx);
         if (hook == HotHookMask.AfterCardExhausted)
+        {
             DispatchCorruptedBranch(ref s, ref cold, rules, scratch, activeRelicIdx, ref args);
+            ApplyLifeFlow(ref s, ref cold, rules, scratch, activeRelicIdx, in args);
+        }
 
         // AfterCardPlayed carries the effective energy value, including X and auto-play.
         if (hook == HotHookMask.AfterCardPlayed && args.ActorSlot == 0 && !scratch.NeedsChoice
