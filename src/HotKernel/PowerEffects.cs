@@ -26,13 +26,16 @@ internal static partial class HotKernelBridge
         ArchmageEffect? Archmage = null, bool DivineConsumed = false, int DivineSlot = -1,
         HotOrbId[]? VoltaicHistory = null, int VoltaicSlot = -1,
         int EnemyDamageSlot = -1, ushort BloodPactDefId = 0,
+        bool EnemyOminousPact = false, ushort EnemyDoomDefId = 0, string? NecrobinderContractEntry = null,
         bool EnemyShrinkRay = false, bool EnemyFirebrand = false, ushort EnemyShrinkDefId = 0,
         ColorDiscoveryEffect? ColorDiscovery = null, GiantSlayerEffect? PlayerGiantSlayer = null,
+        string? HeldShotEntry = null, int HeldShotBlock = 0,
         PactsEndUpgradeEffect? PactsEndUpgrade = null, ScaredStiffEffect? ScaredStiff = null, LifeFlowEffect? LifeFlow = null,
         string? PlayerBloodthirstEntry = null, decimal PlayerBloodthirstFraction = 0m, decimal EnemyBloodthirstFraction = 0m,
         TarotClothEffect? TarotCloth = null, ushort EnemyBufferDefId = 0,
         string? BladeWaltzEntry = null, string? ClawUpgradeEntry = null, MadScientistEffect? MadScientist = null,
         OrbSymbiosisEffect? OrbSymbiosis = null, HappyAccidentEffect? HappyAccident = null, bool EchoFormOpeningPlay = false,
+        bool SerpentFormOpeningPlay = false, bool StormUpgrade = false,
         bool TrickMagic = false, string? TrickMagicEntry = null, ushort AttackReplayDefId = 0, ushort TrickBufferDefId = 0,
         string? MasterOfDualityEntry = null, bool QueenConsumed = false, int QueenSlot = -1,
         string? FuriousGlareEntry = null, decimal FuriousGlareStrength = 0m, decimal GoldenSpatulaMultiplier = 1m,
@@ -64,8 +67,9 @@ internal static partial class HotKernelBridge
         decimal MountainBlockPercent = 0m, string? EurekaEntry = null, int EurekaEnergy = 0,
         bool ScrollOfBiting = false, int? AeonglassWithers = null,
         int EnemyDuffsVintageThreshold = 0, string? DuffsVintageEntry = null, int DuffsVintageReduction = 0, int PlayerReforgedHelmetCount = 0,
-        MindOverMatterEffect? PlayerMindOverMatter = null,
-        int TanksShieldBlock = 0, bool MountainSoul = false, bool CorrosiveWaveUpgrade = false, string? VenerateUpgradeEntry = null, string? RallyingCallEntry = null,
+        MindOverMatterEffect? PlayerMindOverMatter = null, PlayerSingularityAIEffect? PlayerSingularityAI = null,
+        int TanksShieldBlock = 0, string? PlayerTanksShieldEntry = null, int PlayerTanksShieldBlock = 0,
+        int WarmogsThreshold = 0, int WarmogsDraws = 0, int WarmogsSlot = -1, bool MountainSoul = false, bool CorrosiveWaveUpgrade = false, string? VenerateUpgradeEntry = null, string? RallyingCallEntry = null,
         int NightstalkingDraws = -1, int NightstalkingSlot = -1, GalacticGiftEffect? GalacticGift = null, bool EnemySpinToWin = false, bool EnemyChargeUp = false, HopperEffect? Hopper = null, bool JackpotUpgrade = false,
         decimal PlayerFirstAidBlock = 1m, decimal PlayerFirstAidHeal = 1m,
         int EnemySwiftThreshold = 0, int EnemySwiftDraws = 0, int EnemySwiftSlot = -1, UnbrokenSongEffect? UnbrokenSong = null,
@@ -74,7 +78,10 @@ internal static partial class HotKernelBridge
         int EnemySerpentsFang = 0, bool DefendUpgrade = false,
         bool TankEngine = false, int TankEngineSlot = -1,
         bool EnemyOwl = false, bool EnemyGlobeHead = false, ushort HextechSoarDefId = 0, ushort HextechGalvanicDefId = 0,
-        int MindToMatterDeckCount = -1, int MindToMatterSlot = -1,
+        bool MindToMatter = false, bool EnemyAnthonyBias = false, int PermanentDeckCount = -1, int PermanentDeckSlot = -1,
+        RekindleEffect? Rekindle = null, ArcanePunchEffect? ArcanePunch = null, UnsealedThroneEffect? UnsealedThrone = null,
+        int LivingFogSkills = -1, int LivingFogSlot = -1,
+        bool EnemyBlueCandleMedkit = false, bool EnemySkulkingColony = false,
         bool EnemyDualWield = false, string? PlayerEightPennyEntry = null, int PlayerEightPennyReplays = 0);
 
     private sealed record CantTouchThisEffect(string Entry, decimal MinCost, int Buffer, ushort BufferDefId = 0);
@@ -90,6 +97,7 @@ internal static partial class HotKernelBridge
         // The small DispatchHooks wrapper is inlined at some call sites.
         Patch(harmony, typeof(HotCombatEngine), "DispatchHooksCore",
             prefix: nameof(RecordVoltaicChannel), postfix: nameof(DispatchPowerEffects));
+        Patch(harmony, typeof(HotCombatEngine), nameof(HotCombatEngine.GainStars), postfix: nameof(ApplyUnsealedThroneOnGain));
         Patch(harmony, typeof(HotRegentNecro), nameof(HotRegentNecro.SummonOsty), postfix: nameof(ApplyBoneGuard));
         Patch(harmony, typeof(HotMonsters), "PurgeReclaimedEnemySlotState", postfix: nameof(ClearReclaimedFinalFormProc));
         Patch(harmony, typeof(HotCombatEngine), nameof(HotCombatEngine.ExecuteCardEffects), prefix: nameof(ExecuteCompatCardEffects));
@@ -192,9 +200,20 @@ internal static partial class HotKernelBridge
             ctx.Relics[index] = CreateBridgeRelic((ushort)index, gate,
                 HotHookMask.ModifyCardPlayCount | HotHookMask.ModifyCardPlayResultLocation, false);
         }
-        if (powers.MindToMatterDeckCount >= 0)
-            powers = powers with { MindToMatterSlot = AddEnemyProcSlot(ctx, ref hot, activeRelics, activeRelicDefIds,
-                "HEXTECH_COMPAT_MIND_TO_MATTER", HotHookMask.None, powers.MindToMatterDeckCount) };
+        if (powers.PermanentDeckCount >= 0)
+            powers = powers with { PermanentDeckSlot = AddEnemyProcSlot(ctx, ref hot, activeRelics, activeRelicDefIds,
+                "HEXTECH_COMPAT_PERMANENT_DECK_COUNT", HotHookMask.None, powers.PermanentDeckCount) };
+        if (powers.StormUpgrade)
+            ctx.EnsureOrbDef(ModelDb.Orb<MegaCrit.Sts2.Core.Models.Orbs.LightningOrb>());
+        if (powers.EnemySkulkingColony)
+            ctx.EnsurePowerDef(ModelDb.Power<HardenedShellPower>());
+        if (powers.LivingFogSkills >= 0)
+            powers = powers with { LivingFogSlot = AddEnemyProcSlot(ctx, ref hot, activeRelics, activeRelicDefIds,
+                "HEXTECH_COMPAT_LIVING_FOG", HotHookMask.BeforeCardPlayed, powers.LivingFogSkills) };
+        if (powers.ArcanePunch is { } punch)
+            DefineArcanePunch(ctx, punch);
+        if (powers.Rekindle is { } rekindle)
+            DefineRekindle(ctx, rekindle);
         if (powers.TankEngine)
             powers = powers with { TankEngineSlot = AddTankEngineState(ctx, ref hot, activeRelics, activeRelicDefIds, capture.Modifier!) };
         if (powers.DefendUpgrade)
@@ -242,12 +261,20 @@ internal static partial class HotKernelBridge
                 HotHookMask.AfterCardPlayed | HotHookMask.AfterSideTurnStart, true);
             ctx.EnsurePowerDef(ModelDb.Power<StretchPower>());
         }
+        if (powers.WarmogsThreshold > 0)
+        {
+            ctx.EnsurePowerDef(ModelDb.Power<PlatingPower>());
+            powers = powers with { WarmogsSlot = AddEnemyProcSlot(ctx, ref hot, activeRelics, activeRelicDefIds,
+                "HEXTECH_COMPAT_WARMOGS_SPIRIT", HotHookMask.AfterCardDrawn, powers.WarmogsDraws) };
+        }
         if (powers.NightstalkingDraws >= 0)
         {
             ctx.EnsurePowerDef(ModelDb.Power<SlipperyPower>());
             powers = powers with { NightstalkingSlot = AddEnemyProcSlot(ctx, ref hot, activeRelics, activeRelicDefIds,
                 "HEXTECH_COMPAT_NIGHTSTALKING", HotHookMask.AfterCardDrawn, powers.NightstalkingDraws) };
         }
+        if (powers.UnsealedThrone is { } throne)
+            DefineUnsealedThrone(ctx, throne);
         if (powers.GalacticGift is { } gift)
         {
             int index = ctx.Relics.FindIndex(def => def.Entry == gift.Entry);
@@ -373,6 +400,8 @@ internal static partial class HotKernelBridge
             ctx.EnsurePowerDef(ModelDb.Power<IntangiblePower>());
         if (powers.TrickMagic)
             powers = AddTrickMagicRules(ctx, powers);
+        if (powers.PlayerSingularityAI is { } playerSingularity)
+            powers = powers with { PlayerSingularityAI = DefinePlayerSingularityAI(ctx, playerSingularity) };
         if (powers.PlayerMindOverMatter is { } playerMind)
             DefinePlayerMindOverMatter(ctx, ref hot, activeRelics, activeRelicDefIds, playerMind);
         if (powers.DuffsVintageEntry is { } vintage)
@@ -495,6 +524,20 @@ internal static partial class HotKernelBridge
                 throw Unsupported("Bloodthirst definition could not be captured");
             ctx.Relics[index] = CreateBridgeRelic((ushort)index, bloodthirst, HotHookMask.AfterDamageGiven, false);
         }
+        if (powers.PlayerTanksShieldEntry is { } shield)
+        {
+            int index = ctx.Relics.FindIndex(def => def.Entry == shield);
+            if (index < 0)
+                throw Unsupported("Tanks' Shield definition could not be captured");
+            ctx.Relics[index] = CreateBridgeRelic((ushort)index, shield, HotHookMask.AfterCardPlayed, false);
+        }
+        if (powers.HeldShotEntry is { } heldShot)
+        {
+            int index = ctx.Relics.FindIndex(def => def.Entry == heldShot);
+            if (index < 0)
+                throw Unsupported("Held Shot definition could not be captured");
+            ctx.Relics[index] = CreateBridgeRelic((ushort)index, heldShot, HotHookMask.BeforeTurnEnd, false);
+        }
         if (powers.ScaredStiff is { } scared)
         {
             int index = ctx.Relics.FindIndex(def => def.Entry == scared.Entry);
@@ -525,6 +568,10 @@ internal static partial class HotKernelBridge
                 throw Unsupported("Giant Slayer definition could not be captured");
             ctx.Relics[index] = CreateBridgeRelic((ushort)index, slayer.Entry, HotHookMask.ModifyHandDraw, false);
         }
+        if (powers.NecrobinderContractEntry is { } contract)
+            DefineNecrobinderContract(ctx, contract);
+        if (powers.EnemyOminousPact)
+            powers = powers with { EnemyDoomDefId = ctx.EnsurePowerDef(ModelDb.Power<DoomPower>()) };
         if (powers.EnemyShrinkRay)
             powers = powers with { EnemyShrinkDefId = ctx.EnsurePowerDef(ModelDb.Power<ShrinkPower>()) };
         if (powers.VoltaicHistory is { } history)
@@ -726,12 +773,18 @@ internal static partial class HotKernelBridge
                 rules.GetCardDefId(HotCustomCardId.Wither), HotPileKind.Hand, createdByPlayer: false);
 
         if (effects.Powers.EchoFormOpeningPlay && s.PlayerTurnNumber == 1 && !scratch.NeedsChoice && s.Player.CurrentHp > 0)
-            PlayOpeningEchoForm(ref s, ref cold, rules, scratch);
+            PlayOpeningForm(ref s, ref cold, rules, scratch, HotCustomCardId.EchoForm);
+        if (effects.Powers.SerpentFormOpeningPlay && s.PlayerTurnNumber == 1 && !scratch.NeedsChoice && s.Player.CurrentHp > 0)
+            PlayOpeningForm(ref s, ref cold, rules, scratch, HotCustomCardId.SerpentForm);
     }
 
     private static void DispatchPowerEffects(ref CombatHotState s, ref HotColdSidecar? cold, HotRules rules,
         HotExecScratch scratch, HotHookMask hook, ref HotHookArgs args, byte phaseMask)
     {
+        if (phaseMask == 3 && hook == HotHookMask.BeforeCardPlayed && args.ActorSlot == 0
+            && CapturedRules.TryGetValue(rules.RulesSnapshot, out CombatEffects? stormEffects)
+            && stormEffects.Powers.StormUpgrade)
+            _stormLightning = HotCombatEngine.GetPowerAmountById(in s, rules, 0, HotPowerId.StormPower);
         if (phaseMask == 3)
             RefreshPrismTaint(ref s, rules, hook, in args);
         if (phaseMask != 3
@@ -741,7 +794,7 @@ internal static partial class HotKernelBridge
             return;
 
         PowerEffects powers = effects.Powers;
-        if (hook == HotHookMask.AfterDamageGiven && (powers.EnemyShrinkRay || powers.EnemyFirebrand))
+        if (hook == HotHookMask.AfterDamageGiven && (powers.EnemyShrinkRay || powers.EnemyFirebrand || powers.EnemyOminousPact))
             ApplyEnemyHitPowers(ref s, ref cold, rules, scratch, in args, powers);
         if (hook == HotHookMask.AfterDamageGiven && powers.EnemyBloodthirstFraction > 0m)
             ApplyEnemyBloodthirst(ref s, ref cold, rules, scratch, in args, powers.EnemyBloodthirstFraction);
@@ -990,6 +1043,11 @@ internal static partial class HotKernelBridge
     private static bool DispatchCompatPower(ref CombatHotState s, ref HotColdSidecar? cold, HotRules rules,
         HotExecScratch scratch, HotHookMask hook, int powerIdx, HotPowerDef def, ref HotHookArgs args)
     {
+        if (def.PowerId == HotPowerId.StormPower && s.Powers[powerIdx].OwnerSlot == 0
+            && hook is HotHookMask.BeforeCardPlayed or HotHookMask.AfterCardPlayed
+            && CapturedRules.TryGetValue(rules.RulesSnapshot, out CombatEffects? stormEffects)
+            && stormEffects.Powers.StormUpgrade)
+            return false;
         if (hook == HotHookMask.AfterTurnEnd && args.Side == HotCombatSide.Player
             && def.PowerId == HotPowerId.OblivionPower && s.Powers[powerIdx].ApplierSlot == 0
             && CapturedRules.TryGetValue(rules.RulesSnapshot, out CombatEffects? oblivionEffects)

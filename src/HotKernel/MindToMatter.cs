@@ -9,17 +9,23 @@ internal static partial class HotKernelBridge
         PowerEffects powers = effects.Powers;
         decimal multiplier = effects.StatsMultiplier * powers.GoldenSpatulaMultiplier
             * powers.AstralHpMultiplier * powers.GoliathHpMultiplier * (powers.EntomancerHpMultiplier ?? 1m);
-        if (powers.MindToMatterSlot >= 0)
-            multiplier *= 1m + 0.01m * s.RelicStates[powers.MindToMatterSlot].Current;
+        if (powers.MindToMatter)
+            multiplier *= PermanentDeckMultiplier(in s, powers);
         return multiplier;
     }
 
-    private static void RemoveMindToMatterDeckCard(ref CombatHotState s, HotRules rules)
+    private static decimal EnemyAnthonyBiasMultiplier(in CombatHotState s, PowerEffects powers)
+        => powers.EnemyAnthonyBias ? PermanentDeckMultiplier(in s, powers) : 1m;
+
+    private static decimal PermanentDeckMultiplier(in CombatHotState s, PowerEffects powers)
+        => 1m + 0.01m * s.RelicStates[powers.PermanentDeckSlot].Current;
+
+    private static void RemovePermanentDeckCard(ref CombatHotState s, HotRules rules)
     {
         if (CapturedRules.TryGetValue(rules.RulesSnapshot, out CombatEffects? effects)
-            && effects.Powers.MindToMatterSlot >= 0)
+            && effects.Powers.PermanentDeckSlot >= 0)
         {
-            ref int deckCount = ref s.RelicStates[effects.Powers.MindToMatterSlot].Current;
+            ref int deckCount = ref s.RelicStates[effects.Powers.PermanentDeckSlot].Current;
             deckCount = Math.Max(0, deckCount - 1);
         }
     }

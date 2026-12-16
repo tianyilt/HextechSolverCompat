@@ -102,6 +102,9 @@ internal static partial class HotKernelBridge
             || HotCombatEngine.GetCreatureRef(ref s, args.TargetSlot).CurrentHp <= 0)
             return;
 
+        if (powers.EnemyOminousPact)
+            HotCombatEngine.ApplyPower(ref s, ref cold, rules, scratch, args.TargetSlot, args.ActorSlot,
+                powers.EnemyDoomDefId, Math.Min(args.UnblockedDamage, 999999999), isCardSource: args.CardDefId != 0);
         if (powers.EnemyShrinkRay)
             HotCombatEngine.ApplyPower(ref s, ref cold, rules, scratch, args.TargetSlot, args.ActorSlot,
                 powers.EnemyShrinkDefId, 1, isCardSource: args.CardDefId != 0);

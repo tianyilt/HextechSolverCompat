@@ -100,7 +100,7 @@ internal static partial class HotKernelBridge
         HotExecScratch scratch, int enemySlot, (short RepeatNode, int CeremonialStrength, int UnityBlock, int ChomperDazed, bool HopperTheft, int StolenCardsBeforeMove) __state)
     {
         if (s.OutstandingStolenCards > __state.StolenCardsBeforeMove)
-            RemoveMindToMatterDeckCard(ref s, rules);
+            RemovePermanentDeckCard(ref s, rules);
         if (__state.ChomperDazed > 0 && !scratch.NeedsChoice && (uint)enemySlot < s.EnemyCount
             && CanRepeatEnemyMove(ref s, enemySlot) && !HotCombatEngine.IsOverOrEnding(in s))
         {

@@ -1,8 +1,10 @@
 using System.Reflection;
+using System.Reflection.Emit;
 using System.Runtime.CompilerServices;
 using CombatSolver.HotKernel;
 using HarmonyLib;
 using HextechRunes;
+using MegaCrit.Sts2.Core.Entities.Cards;
 
 namespace HextechSolverCompat;
 
@@ -13,12 +15,23 @@ internal static partial class HotKernelBridge
         harmony.Patch(AccessTools.DeclaredMethod(typeof(HotCombatEngine), "GetEffectiveEnergyCost"),
             postfix: new HarmonyMethod(typeof(HotKernelBridge), nameof(ApplyEnemyEnergyCostModifiers)),
             transpiler: new HarmonyMethod(typeof(HotKernelBridge), nameof(ReplaceEnergyCostPowerIndexer)));
+        Patch(harmony, typeof(HotMonsters), "ResolveReviveMove", postfix: nameof(RestoreSkulkingColonyShell));
     }
 
-    private static IEnumerable<CodeInstruction> ReplaceEnergyCostPowerIndexer(IEnumerable<CodeInstruction> instructions)
+    private static IEnumerable<CodeInstruction> ReplaceEnergyCostPowerIndexer(
+        IEnumerable<CodeInstruction> instructions, ILGenerator generator)
     {
-        // The bundled MonoMod emitter cannot resolve ReadOnlySpan<T>.get_Item's required
-        // return modifier. Move the indexer call into ordinary compiled IL.
+        // Redirect this calculation to a temporary card so existing cost modifiers run in order.
+        LocalBuilder adjustedCard = generator.DeclareLocal(typeof(HotCard));
+        yield return new CodeInstruction(OpCodes.Ldarg_1);
+        yield return new CodeInstruction(OpCodes.Ldarg_3);
+        yield return new CodeInstruction(OpCodes.Call,
+            AccessTools.DeclaredMethod(typeof(HotKernelBridge), nameof(PrepareEnemyCostCard)));
+        yield return new CodeInstruction(OpCodes.Stloc, adjustedCard);
+        yield return new CodeInstruction(OpCodes.Ldloca, adjustedCard);
+        yield return new CodeInstruction(OpCodes.Starg, (short)1);
+
+        // MonoMod cannot emit the readonly span indexer's required return modifier.
         MethodInfo indexer = AccessTools.PropertyGetter(typeof(ReadOnlySpan<HotPower>), "Item");
         MethodInfo readPower = AccessTools.DeclaredMethod(typeof(HotKernelBridge), nameof(ReadEnergyCostPower));
         int replacements = 0;
@@ -38,6 +51,33 @@ internal static partial class HotKernelBridge
 
     private static ref HotPower ReadEnergyCostPower(in ReadOnlySpan<HotPower> powers, int index)
         => ref Unsafe.AsRef(in powers[index]);
+
+    private static HotCard PrepareEnemyCostCard(in HotCard card, HotRules rules)
+    {
+        HotCard adjusted = card;
+        if (card.BaseEnergyCost is >= 0 and < sbyte.MaxValue
+            && (card.Flags & HotCardFlags.CostsX) == 0
+            && rules.Cards[card.CardDefId].Type is CardType.Status or CardType.Curse
+            && CapturedRules.TryGetValue(rules.RulesSnapshot, out CombatEffects? effects)
+            && effects.Powers.EnemyBlueCandleMedkit)
+            adjusted.BaseEnergyCost += BlueCandleMedkitEnemyHex.CostIncrease;
+        return adjusted;
+    }
+
+    private static void RestoreSkulkingColonyShell(ref CombatHotState s, ref HotColdSidecar? cold,
+        HotRules rules, HotExecScratch scratch, byte dealerSlot, HotMonsterId monsterId, string moveId)
+    {
+        if (monsterId != HotMonsterId.TestSubject || moveId != "RESPAWN_MOVE"
+            || !CapturedRules.TryGetValue(rules.RulesSnapshot, out CombatEffects? effects)
+            || !effects.Powers.EnemySkulkingColony
+            || HotCombatEngine.GetPowerAmountById(in s, rules, dealerSlot, HotPowerId.HardenedShellPower) > 0)
+            return;
+
+        int maxHp = HotCombatEngine.GetCreatureRef(ref s, dealerSlot).MaxHp;
+        int shell = Math.Max(12, (int)Math.Floor(maxHp * 0.6m));
+        HotCombatEngine.ApplyPowerById(ref s, ref cold, rules, scratch, dealerSlot, dealerSlot,
+            HotPowerId.HardenedShellPower, shell);
+    }
 
     private static void ApplyEnemyEnergyCostModifiers(in CombatHotState s, in HotCard card, HotRules rules, ref int __result)
     {

@@ -194,7 +194,7 @@ internal static partial class HotKernelBridge
         HotCard stolen = s.Cards[cardIndex];
         HotPiles.RemoveCard(ref s, cardIndex);
         s.OutstandingStolenCards++;
-        RemoveMindToMatterDeckCard(ref s, rules);
+        RemovePermanentDeckCard(ref s, rules);
         HopperState(ref s, enemySlot, hopper).Current = -1;
 
         byte owner = (byte)(enemySlot + 3);
