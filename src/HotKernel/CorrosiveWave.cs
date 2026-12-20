@@ -6,14 +6,14 @@ namespace HextechSolverCompat;
 
 internal static partial class HotKernelBridge
 {
-    private static void InstallCorrosiveWaveUpgrade(Harmony harmony)
+    private static void InstallCardExhaustUpgrades(Harmony harmony)
     {
-        var patch = new HarmonyMethod(typeof(HotKernelBridge), nameof(IncludeCorrosiveWaveExhaust));
+        var patch = new HarmonyMethod(typeof(HotKernelBridge), nameof(IncludeUpgradedCardExhaust));
         harmony.Patch(AccessTools.DeclaredMethod(typeof(HotCombatEngine), "ResolveMovedCardInPlay"), transpiler: patch);
         harmony.Patch(AccessTools.DeclaredMethod(typeof(HotCombatEngine), "MoveCardToResultPileWithoutPlaying"), transpiler: patch);
     }
 
-    private static IEnumerable<CodeInstruction> IncludeCorrosiveWaveExhaust(IEnumerable<CodeInstruction> instructions)
+    private static IEnumerable<CodeInstruction> IncludeUpgradedCardExhaust(IEnumerable<CodeInstruction> instructions)
     {
         var field = AccessTools.DeclaredField(typeof(HotCard), nameof(HotCard.LocalKeywordsMask));
         var keywords = AccessTools.DeclaredMethod(typeof(HotKernelBridge), nameof(GetCorrosiveWavePlayKeywords));
@@ -27,9 +27,10 @@ internal static partial class HotKernelBridge
 
     private static HotCardKeywordMask GetCorrosiveWavePlayKeywords(ref HotCard card, HotRules rules)
     {
-        if (rules.Cards[card.CardDefId].CardId == HotCustomCardId.CorrosiveWave
+        var id = rules.Cards[card.CardDefId].CardId;
+        if (id is HotCustomCardId.CorrosiveWave or HotCustomCardId.SovereignBlade
             && CapturedRules.TryGetValue(rules.RulesSnapshot, out CombatEffects? effects)
-            && effects.Powers.CorrosiveWaveUpgrade)
+            && (id == HotCustomCardId.CorrosiveWave ? effects.Powers.CorrosiveWaveUpgrade : effects.Powers.MyriadSwordsEntry != null))
             return card.LocalKeywordsMask | HotCardKeywordMask.Exhaust;
         return card.LocalKeywordsMask;
     }

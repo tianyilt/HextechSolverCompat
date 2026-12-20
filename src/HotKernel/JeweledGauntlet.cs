@@ -35,6 +35,7 @@ internal static partial class HotKernelBridge
         CaptureHopperMoves(monsterDefId, monster, liveMachine, ref __result);
         CaptureUnityAttackMoves(monsterDefId, monster, liveMachine, __result);
         CaptureChomperMoves(monsterDefId, monster, liveMachine, __result);
+        CaptureMechaKnightMoves(monsterDefId, monster, liveMachine, __result);
         if (_capture?.Effects.JeweledGauntlet is not { } effect)
             return;
 
@@ -54,13 +55,14 @@ internal static partial class HotKernelBridge
 
     private static bool PlanEnemyRepeat(ref CombatHotState s, ref HotColdSidecar? cold,
         HotRules rules, HotExecScratch scratch, int enemySlot,
-        out (short RepeatNode, int CeremonialStrength, int UnityBlock, int ChomperDazed, bool HopperTheft, int StolenCardsBeforeMove) __state)
+        out (short RepeatNode, int CeremonialStrength, int UnityBlock, int ChomperDazed, bool MechaKnightBurn, bool HopperTheft, int StolenCardsBeforeMove) __state)
     {
         CaptureCeremonialMove(ref s, rules, enemySlot, out int ceremonialStrength);
         bool executeOriginal = BeforeHopperMove(ref s, rules, enemySlot, out bool theftPlanned);
         int unityBlock = executeOriginal ? PreviewUnityBlock(ref s, ref cold, rules, scratch, enemySlot) : 0;
         int chomperDazed = executeOriginal ? GetChomperDazed(ref s, rules, enemySlot) : 0;
-        __state = (-1, ceremonialStrength, unityBlock, chomperDazed, theftPlanned, s.OutstandingStolenCards);
+        __state = (-1, ceremonialStrength, unityBlock, chomperDazed,
+            executeOriginal && HasMechaKnightBurn(in s, rules, enemySlot), theftPlanned, s.OutstandingStolenCards);
         if (!executeOriginal)
             return false;
         if (_repeatingEnemyMove || (uint)enemySlot >= (uint)s.EnemyCount
@@ -97,7 +99,7 @@ internal static partial class HotKernelBridge
     }
 
     private static void RepeatEnemyMove(ref CombatHotState s, ref HotColdSidecar? cold, HotRules rules,
-        HotExecScratch scratch, int enemySlot, (short RepeatNode, int CeremonialStrength, int UnityBlock, int ChomperDazed, bool HopperTheft, int StolenCardsBeforeMove) __state)
+        HotExecScratch scratch, int enemySlot, (short RepeatNode, int CeremonialStrength, int UnityBlock, int ChomperDazed, bool MechaKnightBurn, bool HopperTheft, int StolenCardsBeforeMove) __state)
     {
         if (s.OutstandingStolenCards > __state.StolenCardsBeforeMove)
             RemovePermanentDeckCard(ref s, rules);
@@ -109,6 +111,10 @@ internal static partial class HotKernelBridge
                 HotCombatEngine.AddGeneratedFixedCard(ref s, ref cold, rules, scratch, dazed,
                     HotPileKind.Discard, dstOffset: -1, createdByPlayer: false);
         }
+        if (__state.MechaKnightBurn && !scratch.NeedsChoice && (uint)enemySlot < s.EnemyCount
+            && CanRepeatEnemyMove(ref s, enemySlot) && s.Player.CurrentHp > 0 && !HotCombatEngine.IsOverOrEnding(in s))
+            HotCombatEngine.AddGeneratedFixedCard(ref s, ref cold, rules, scratch,
+                rules.GetCardDefId(HotCustomCardId.Burn), HotPileKind.Discard, dstOffset: -1, createdByPlayer: false);
         GrantCeremonialStrength(ref s, ref cold, rules, scratch, enemySlot, __state.CeremonialStrength);
         if (__state.UnityBlock > 0 && !scratch.NeedsChoice && (uint)enemySlot < s.EnemyCount
             && CanRepeatEnemyMove(ref s, enemySlot) && !HotCombatEngine.IsOverOrEnding(in s))

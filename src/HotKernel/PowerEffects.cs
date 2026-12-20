@@ -11,7 +11,8 @@ namespace HextechSolverCompat;
 internal static partial class HotKernelBridge
 {
     private sealed record PowerEffects(bool EnemyApotheosis = false, bool BigKnife = false, bool EnemyClownCollege = false, int EnemySolidTimeAmount = 0, GrowingStrongerEffect? GrowingStronger = null, bool WhirlwindUpgrade = false, int ChomperDazed = 0,
-        HashSet<(ushort Monster, short Node)>? ChomperMoves = null, string? HittingStrideEntry = null, bool EnemyRecycleBin = false, decimal DeadeyeAimBonus = 0m, decimal DawnRegenPercent = 0m, int CourageTier = 0, decimal? EntomancerHpMultiplier = null, HashSet<(ushort Monster, short Node)>? UnityAttackMoves = null,
+        HashSet<(ushort Monster, short Node)>? ChomperMoves = null,
+        HashSet<(ushort Monster, short Node)>? MechaKnightMoves = null, string? HittingStrideEntry = null, bool EnemyRecycleBin = false, decimal DeadeyeAimBonus = 0m, decimal DawnRegenPercent = 0m, int CourageTier = 0, decimal? EntomancerHpMultiplier = null, HashSet<(ushort Monster, short Node)>? UnityAttackMoves = null,
         KingdomArmyEffect? KingdomArmy = null, UniversalScopeEffect? UniversalScope = null, bool EnemyFeyMagic = false, int FeyMagicSlot = -1, string? PlayerDualWieldEntry = null, string? InfernalConduitEntry = null, string? BurnEntry = null, int BurnStacks = 0, int GoldPerDamage = 0,
         ushort BurnDefId = 0, ushort SlowDefId = 0, ushort TemporarySlowDefId = 0, int FrostSlot = -1,
         int VeilStacks = 0, int[]? DragonFruitHp = null, decimal HextechGoldMultiplier = 1m,
@@ -36,21 +37,24 @@ internal static partial class HotKernelBridge
         string? BladeWaltzEntry = null, string? ClawUpgradeEntry = null, MadScientistEffect? MadScientist = null,
         OrbSymbiosisEffect? OrbSymbiosis = null, HappyAccidentEffect? HappyAccident = null, bool EchoFormOpeningPlay = false,
         bool SerpentFormOpeningPlay = false, bool StormUpgrade = false,
+        PlayerJeweledGauntletEffect? PlayerJeweledGauntlet = null, TriPrismEffect? TriPrism = null, string? MyriadSwordsEntry = null, string? VampireCrawlerEntry = null,
         bool TrickMagic = false, string? TrickMagicEntry = null, ushort AttackReplayDefId = 0, ushort TrickBufferDefId = 0,
-        string? MasterOfDualityEntry = null, bool QueenConsumed = false, int QueenSlot = -1,
+        string? ImmortalBoneEntry = null, decimal ImmortalBoneHealFraction = 0m,
+        string? MasterOfDualityEntry = null, bool EnemyMasterOfDuality = false,
+        ushort DualityStrengthLoss = 0, ushort DualityDexterityLoss = 0, bool QueenConsumed = false, int QueenSlot = -1,
         string? FuriousGlareEntry = null, decimal FuriousGlareStrength = 0m, decimal GoldenSpatulaMultiplier = 1m,
         Dictionary<uint, int>? ProteinShakeDelayed = null, int ProteinShakeSlot = -1,
         string? VigorForgeEntry = null, int VigorForgeAmount = 0,
         string? CorpseExplosionEntry = null, string? ShrinkRayEntry = null, int ShrinkRayAmount = 0,
         int GardenerPercent = 0, int MyteCards = 0, bool GrandFinale = false, ushort PrismPowerDefId = 0,
         int CorruptHeartDamage = 0, bool PersistentOblivion = false, decimal BaronDamageMultiplier = 1m,
-        string? MiseryRuneEntry = null, decimal AstralHpMultiplier = 1m, int FossilSuck = 0,
+        string? MiseryRuneEntry = null, decimal AstralHpMultiplier = 1m, decimal GlassCannonDamage = 1m, int FossilSuck = 0,
         int TestSubjectEnrage = 0, int TestSubjectPainfulStabs = 0, int FeastTier = 0, int FeastSlot = -1,
         int? SwordEvokeFocus = null, bool SwordConvertsFocus = false,
         int InspectLimit = 0, int InspectPrevented = 0, int InspectSlot = -1,
         int ToadThorns = 0, int ToadRoundSlot = -1, int ToadEnemySlot = -1, int StatueSlow = 0,
         bool BackToBasics = false, int CeremonialStrength = 0,
-        SummonForgeEffect? SummonForge = null, string? PrecisionEntry = null, int PrecisionFocus = 0, EnemyCorruptedBranchEffect? EnemyBranch = null,
+        SummonForgeEffect? SummonForge = null, SummonForgeEffect? NecrobinderForge = null, string? PrecisionEntry = null, int PrecisionFocus = 0, EnemyCorruptedBranchEffect? EnemyBranch = null,
         int HastyScribbleHandLimit = 0, CircleOfDeathEffect? CircleOfDeath = null, int PorcupineThorns = 0,
         int MiserableFateDivisor = 0, PartingShotEffect? PartingShot = null,
         SingularityAIEffect? SingularityAI = null, int RepulsorSlippery = 0, int TungstenRodReduction = 0,
@@ -81,7 +85,7 @@ internal static partial class HotKernelBridge
         bool MindToMatter = false, bool EnemyAnthonyBias = false, int PermanentDeckCount = -1, int PermanentDeckSlot = -1,
         RekindleEffect? Rekindle = null, ArcanePunchEffect? ArcanePunch = null, UnsealedThroneEffect? UnsealedThrone = null,
         int LivingFogSkills = -1, int LivingFogSlot = -1,
-        bool EnemyBlueCandleMedkit = false, bool EnemySkulkingColony = false,
+        int EnemyLoopDrawReduction = 0, decimal EnemyAncientWineHeal = 0m, bool EnemyBlueCandleMedkit = false, bool EnemySkulkingColony = false,
         bool EnemyDualWield = false, string? PlayerEightPennyEntry = null, int PlayerEightPennyReplays = 0);
 
     private sealed record CantTouchThisEffect(string Entry, decimal MinCost, int Buffer, ushort BufferDefId = 0);
@@ -157,6 +161,8 @@ internal static partial class HotKernelBridge
         }
         if (powers.BigKnife)
             DefineBigKnife(ctx);
+        if (powers.MechaKnightMoves != null)
+            ctx.EnsureCanonicalCardDef(ModelDb.Card<Burn>());
         if (powers.ChomperDazed > 0)
             ctx.EnsureCanonicalCardDef(ModelDb.Card<Dazed>());
         if (powers.EntomancerHpMultiplier.HasValue)
@@ -203,6 +209,26 @@ internal static partial class HotKernelBridge
         if (powers.PermanentDeckCount >= 0)
             powers = powers with { PermanentDeckSlot = AddEnemyProcSlot(ctx, ref hot, activeRelics, activeRelicDefIds,
                 "HEXTECH_COMPAT_PERMANENT_DECK_COUNT", HotHookMask.None, powers.PermanentDeckCount) };
+        if (powers.VampireCrawlerEntry is { } vampire)
+        {
+            int index = ctx.Relics.FindIndex(def => def.Entry == vampire);
+            if (index < 0)
+                throw Unsupported("Vampire Crawler definition could not be captured");
+            ctx.Relics[index] = CreateBridgeRelic((ushort)index, vampire,
+                HotHookMask.AfterCardPlayed | HotHookMask.ModifyCardPlayResultLocation, false);
+        }
+        if (powers.MyriadSwordsEntry is { } myriad)
+        {
+            ctx.EnsureCanonicalCardDef(ModelDb.Card<SovereignBlade>());
+            int index = ctx.Relics.FindIndex(def => def.Entry == myriad);
+            if (index < 0)
+                throw Unsupported("Myriad Swords Return definition could not be captured");
+            ctx.Relics[index] = CreateBridgeRelic((ushort)index, myriad, HotHookMask.AfterShuffle, false);
+        }
+        if (powers.TriPrism is { } prism)
+            powers = powers with { TriPrism = DefineTriPrism(ctx, activeRelics, prism) };
+        if (powers.PlayerJeweledGauntlet is { } gauntlet)
+            DefinePlayerJeweledGauntlet(ctx, gauntlet);
         if (powers.StormUpgrade)
             ctx.EnsureOrbDef(ModelDb.Orb<MegaCrit.Sts2.Core.Models.Orbs.LightningOrb>());
         if (powers.EnemySkulkingColony)
@@ -250,7 +276,7 @@ internal static partial class HotKernelBridge
             ctx.Relics[index] = CreateBridgeRelic((ushort)index, stride, HotHookMask.AfterSideTurnStart, false);
             ctx.EnsurePowerDef(ModelDb.Power<AimPower>());
         }
-        if (powers.SummonForge != null)
+        if (powers.SummonForge != null || powers.NecrobinderForge != null)
             ctx.EnsurePowerDef(ModelDb.Power<DieForYouPower>());
         if (powers.UnbrokenSong is { } song)
         {
@@ -381,6 +407,15 @@ internal static partial class HotKernelBridge
                 throw Unsupported("Furious Glare definition could not be captured");
             ctx.Relics[index] = CreateBridgeRelic((ushort)index, glare, HotHookMask.AfterPowerAmountChanged, false);
             ctx.EnsurePowerDef(ModelDb.Power<StrengthPower>());
+        }
+        if (powers.EnemyMasterOfDuality)
+            powers = DefineEnemyMasterOfDuality(ctx, powers);
+        if (powers.ImmortalBoneEntry is { } bone)
+        {
+            int index = ctx.Relics.FindIndex(def => def.Entry == bone);
+            if (index < 0)
+                throw Unsupported("Immortal Bone definition could not be captured");
+            ctx.Relics[index] = CreateBridgeRelic((ushort)index, bone, HotHookMask.None, false);
         }
         if (powers.MasterOfDualityEntry is { } duality)
         {
@@ -1093,6 +1128,8 @@ internal static partial class HotKernelBridge
                     temporary.OwnerSlot, HotPowerId.StrengthPower, -temporary.Amount);
             return false;
         }
+        if (RetireEnemyDualityLoss(ref s, ref cold, rules, scratch, hook, powerIdx, def, in args))
+            return false;
         ResolveBurnPower(ref s, ref cold, rules, scratch, hook, powerIdx, def, ref args);
         return true;
     }

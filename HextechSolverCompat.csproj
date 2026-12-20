@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <AssemblyName>HextechSolverCompat</AssemblyName>
-    <Version>0.2.168</Version>
+    <Version>0.2.187</Version>
     <EnableDefaultItems>false</EnableDefaultItems>
     <SteamAppsDir Condition="'$(SteamAppsDir)' == '' and '$(OS)' == 'Windows_NT'">$(MSBuildProgramFiles32)/Steam/steamapps</SteamAppsDir>
     <GameDataDir Condition="'$(GameDataDir)' == '' and '$(OS)' == 'Windows_NT'">$(SteamAppsDir)/common/Slay the Spire 2/data_sts2_windows_x86_64</GameDataDir>
@@ -14,6 +14,6 @@
   <Target Name="CheckGameReferences" BeforeTargets="ResolveAssemblyReferences">
     <Error Condition="!Exists('$(GameDataDir)/sts2.dll')" Text="Game 0.115.0 assemblies are missing. Set GameDataDir to the game's managed data directory." />
     <Error Condition="!Exists('$(SolverDir)/CombatSolver.dll')" Text="CombatSolver 1.1.1 is missing. Install Workshop item 3790899961 or set SolverDir." />
-    <Error Condition="!Exists('$(HextechDir)/HextechRunes.dll')" Text="HextechRunes 0.10.5 variant 0.115.0 is missing. Install Workshop item 3747501308 or set HextechDir." />
+    <Error Condition="!Exists('$(HextechDir)/HextechRunes.dll')" Text="HextechRunes 0.10.6 variant 0.115.0 is missing. Install Workshop item 3747501308 or set HextechDir." />
   </Target>
 </Project>

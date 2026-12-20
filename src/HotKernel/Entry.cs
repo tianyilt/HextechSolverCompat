@@ -19,7 +19,8 @@ public static class Entry
                 "395DC11003EA6ABED934D9CE13CEC62C151715B30399A0D7805978A4E3BDBBF0");
             CheckBinary(RequireAssembly("CombatSolver"), "CombatSolver 1.1.1",
                 "9B58B2285348D4763FCAE18B36FE1A342E2D6EFE92853812A1F1955AC7C05CA5");
-            CheckBinary(RequireAssembly("HextechRunes"), "HextechRunes 0.10.5",
+            CheckBinary(RequireAssembly("HextechRunes"), "HextechRunes 0.10.5 or 0.10.6",
+                "51C1E6EFF53F9E92347B5BED3EFFD4C1764BB94B2877A15EE4B0E3EE7F3E1606",
                 "BB7C74E2BCC4324A6A6B4EA7A46A6084B2081634C298BEE0CFB8259A5BFE1780");
             CheckBinary(RequireAssembly("STS2-RitsuLib.Runtime"), "RitsuLib 0.6.19 or 0.6.21–0.6.23",
                 "18F9E9B85B6DC915523FA7699A9E133AE0D3286F17606BDCE597CE3E2FCCBA3A",

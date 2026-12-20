@@ -15,7 +15,7 @@ internal static partial class HotKernelBridge
         harmony.Patch(AccessTools.DeclaredMethod(typeof(HotCombatEngine), "GetEffectiveEnergyCost"),
             postfix: new HarmonyMethod(typeof(HotKernelBridge), nameof(ApplyEnemyEnergyCostModifiers)),
             transpiler: new HarmonyMethod(typeof(HotKernelBridge), nameof(ReplaceEnergyCostPowerIndexer)));
-        Patch(harmony, typeof(HotMonsters), "ResolveReviveMove", postfix: nameof(RestoreSkulkingColonyShell));
+        Patch(harmony, typeof(HotMonsters), "ResolveReviveMove", postfix: nameof(ApplyTestSubjectRevivalEffects));
     }
 
     private static IEnumerable<CodeInstruction> ReplaceEnergyCostPowerIndexer(
@@ -64,12 +64,16 @@ internal static partial class HotKernelBridge
         return adjusted;
     }
 
-    private static void RestoreSkulkingColonyShell(ref CombatHotState s, ref HotColdSidecar? cold,
+    private static void ApplyTestSubjectRevivalEffects(ref CombatHotState s, ref HotColdSidecar? cold,
         HotRules rules, HotExecScratch scratch, byte dealerSlot, HotMonsterId monsterId, string moveId)
     {
         if (monsterId != HotMonsterId.TestSubject || moveId != "RESPAWN_MOVE"
-            || !CapturedRules.TryGetValue(rules.RulesSnapshot, out CombatEffects? effects)
-            || !effects.Powers.EnemySkulkingColony
+            || !CapturedRules.TryGetValue(rules.RulesSnapshot, out CombatEffects? effects))
+            return;
+
+        ref HotCreature enemy = ref HotCombatEngine.GetCreatureRef(ref s, dealerSlot);
+        ApplyGlassCannonOpeningHp(ref enemy, effects.Powers);
+        if (!effects.Powers.EnemySkulkingColony
             || HotCombatEngine.GetPowerAmountById(in s, rules, dealerSlot, HotPowerId.HardenedShellPower) > 0)
             return;
 
@@ -97,6 +101,8 @@ internal static partial class HotKernelBridge
         }
 
         if (effects.Powers.BigKnife && IsBigKnifeBladeInHandOrPlay(in s, in card, rules))
+            __result = 0;
+        if (HasAvailableTriPrism(in s, rules, card.CardDefId, effects.Powers.TriPrism))
             __result = 0;
         if (__result == 0 && (effects.Enemy & EnemyEffects.Enlightenment) != 0)
             __result = 1;

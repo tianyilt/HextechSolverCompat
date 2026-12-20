@@ -50,10 +50,10 @@ internal static partial class HotKernelBridge
     {
         harmony.Patch(AccessTools.DeclaredMethod(typeof(HotCombatEngine), "CheckShouldPlayRestrictions"),
             postfix: new HarmonyMethod(typeof(HotKernelBridge), nameof(LimitLivingFogSkills)),
-            transpiler: new HarmonyMethod(typeof(HotKernelBridge), nameof(ReplacePlayRestrictionSpanIndexers)));
+            transpiler: new HarmonyMethod(typeof(HotKernelBridge), nameof(ReplaceReadonlySpanIndexers)));
     }
 
-    private static IEnumerable<CodeInstruction> ReplacePlayRestrictionSpanIndexers(IEnumerable<CodeInstruction> instructions)
+    private static IEnumerable<CodeInstruction> ReplaceReadonlySpanIndexers(IEnumerable<CodeInstruction> instructions)
     {
         // Use the adapter's compiled span accessor so MonoMod can emit the patched method.
         MethodInfo readItem = AccessTools.DeclaredMethod(typeof(HotKernelBridge), nameof(ReadSpanItem));

@@ -29,14 +29,22 @@ internal static partial class HotKernelBridge
         ctx.Relics[index] = CreateBridgeRelic((ushort)index, entry, HotHookMask.BeforeSideTurnStart, false);
     }
 
-    private static void ValidateNecrobinderContract(RelicModel relic)
+    private static bool IsSponsorOpeningOrRewardRelic(RelicModel relic)
     {
-        string path = relic.GetType().Assembly.Location;
+        var type = relic.GetType();
+        return type.Assembly.GetName().Name == "HextechRunesSponsorPack"
+            && type.FullName is "HextechRunesSponsorPack.StarlightSparkleRune" or "HextechRunesSponsorPack.GoldStarRelic"
+                or "HextechRunesSponsorPack.EnchantmentMasterRune" or "HextechRunesSponsorPack.EntropyForge";
+    }
+
+    private static void ValidateSponsorPackBinary(AbstractModel model)
+    {
+        string path = model.GetType().Assembly.Location;
         if (string.IsNullOrEmpty(path))
-            throw Unsupported("Necrobinder Abyssal Contract assembly path is unavailable");
+            throw Unsupported("Sponsor Pack assembly path is unavailable");
         using var assembly = File.OpenRead(path);
         if (Convert.ToHexString(SHA256.HashData(assembly)) != "029C442807ABCE1A2D04A3FB2D2D6864F30943720C5AC4A39578B82DD0D04973")
-            throw Unsupported("Necrobinder Abyssal Contract requires the reviewed Sponsor Pack binary");
+            throw Unsupported("The model requires the reviewed Sponsor Pack binary");
     }
 
     private static void ApplyNecrobinderContract(ref CombatHotState s, ref HotColdSidecar? cold,
