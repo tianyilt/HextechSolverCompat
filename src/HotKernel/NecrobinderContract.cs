@@ -7,12 +7,16 @@ namespace HextechSolverCompat;
 
 internal static partial class HotKernelBridge
 {
-    private static bool IsNecrobinderContract(RelicModel relic)
+    private static bool IsNecrobinderContract(RelicModel relic) => IsAbyssalContract(relic, 4);
+
+    private static bool IsAutomatonContract(RelicModel relic) => IsAbyssalContract(relic, 5);
+
+    private static bool IsAbyssalContract(RelicModel relic, int contractKind)
     {
         var type = relic.GetType();
         return !relic.IsMelted && type.FullName == "HextechRunesSponsorPack.AbyssalContractRune"
             && type.Assembly.GetName().Name == "HextechRunesSponsorPack"
-            && type.GetProperty("SavedContract")?.GetValue(relic) is 4;
+            && type.GetProperty("SavedContract")?.GetValue(relic) is int value && value == contractKind;
     }
 
     private static void DefineNecrobinderContract(HotRootBuilder.BuilderContext ctx, string entry)
@@ -34,7 +38,10 @@ internal static partial class HotKernelBridge
         var type = relic.GetType();
         return type.Assembly.GetName().Name == "HextechRunesSponsorPack"
             && type.FullName is "HextechRunesSponsorPack.StarlightSparkleRune" or "HextechRunesSponsorPack.GoldStarRelic"
-                or "HextechRunesSponsorPack.EnchantmentMasterRune" or "HextechRunesSponsorPack.EntropyForge";
+                or "HextechRunesSponsorPack.EnchantmentMasterRune" or "HextechRunesSponsorPack.EntropyForge"
+                or "HextechRunesSponsorPack.BasicForge" or "HextechRunesSponsorPack.EnchantmentForge"
+                or "HextechRunesSponsorPack.ArcaneForge" or "HextechRunesSponsorPack.DollysMirrorForge"
+                or "HextechRunesSponsorPack.EvolutionForge" or "HextechRunesSponsorPack.MysticForge";
     }
 
     private static void ValidateSponsorPackBinary(AbstractModel model)

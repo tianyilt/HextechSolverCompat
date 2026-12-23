@@ -53,6 +53,8 @@ internal static partial class HotKernelBridge
         MethodInfo heal = AccessTools.GetDeclaredMethods(typeof(HotCombatEngine))
             .Single(method => method.Name == "HealCreature" && method.GetParameters().Length == 6);
         harmony.Patch(heal, prefix: new HarmonyMethod(typeof(HotKernelBridge), nameof(ModifyEnemyHeal)));
+        Patch(harmony, typeof(HotCombatEngine), nameof(HotCombatEngine.ComputePostCombatRelicHeal),
+            postfix: nameof(CapPostCombatGlassCannonHeal));
 
         MethodInfo draw = AccessTools.GetDeclaredMethods(typeof(HotCombatEngine))
             .Single(method => method.Name == "DrawCards" && method.GetParameters().Length == 8);
@@ -332,6 +334,7 @@ internal static partial class HotKernelBridge
         ApplyUnbrokenSong(ref s, ref cold, rules, scratch, hook, activeRelicIdx, in args);
         if (hook == HotHookMask.AfterCardPlayed)
             ApplyArcanePunch(ref s, rules, activeRelicIdx, in args);
+        ApplyAutomatonContract(ref s, ref cold, rules, scratch, hook, activeRelicIdx, in args);
         ApplyNecrobinderContract(ref s, ref cold, rules, scratch, hook, activeRelicIdx, in args);
         if (hook == HotHookMask.AfterSideTurnStart && args.Side == HotCombatSide.Player && args.ActorSlot == 0
             && activeRelicIdx < rules.ActiveRelics.Length && s.Player.CurrentHp > 0 && s.RoundNumber > 0 && !scratch.NeedsChoice
@@ -345,6 +348,8 @@ internal static partial class HotKernelBridge
         if (hook == HotHookMask.BeforeHandDraw && args.ActorSlot == 0)
             ApplyPlayerSingularityAI(ref s, ref cold, rules, scratch, activeRelicIdx);
         ApplyPlayerMindOverMatter(ref s, ref cold, rules, scratch, hook, activeRelicIdx, in args);
+        ApplyBlankCheck(ref s, ref cold, rules, scratch, hook, activeRelicIdx, ref args);
+        ApplyKingForger(ref s, ref cold, rules, scratch, hook, activeRelicIdx, ref args);
         if (hook == HotHookMask.ModifyMaxEnergy && args.ActorSlot == 0
             && activeRelicIdx < rules.ActiveRelics.Length
             && CapturedRules.TryGetValue(rules.RulesSnapshot, out CombatEffects? eurekaEffects)
@@ -739,6 +744,8 @@ internal static partial class HotKernelBridge
             return;
         if (!takingExtraTurn && effects.Powers.MatriarchSlot >= 0)
             s.RelicStates[effects.Powers.MatriarchSlot].Current = 0;
+        if (!takingExtraTurn && effects.Powers.VineShamblerSlot >= 0)
+            s.RelicStates[effects.Powers.VineShamblerSlot].Current = 0;
         if (!takingExtraTurn && effects.Powers.LeafSlimeSlot >= 0)
             s.RelicStates[effects.Powers.LeafSlimeSlot].Current = 0;
         if (!takingExtraTurn && effects.Powers.DivineSlot >= 0)
@@ -1107,7 +1114,7 @@ internal static partial class HotKernelBridge
         if (targetSlot >= 3)
             __result *= EnemyBlockAndHealMultiplier(in s, effects) * EnemyVitalityMultiplier(ref s, targetSlot, effects);
         else if (targetSlot == 0)
-            __result *= effects.Powers.PlayerFirstAidBlock * (effects.Powers.BackToBasics ? BackToBasicsMultiplier : 1m);
+            __result *= effects.Powers.ProtectionForgeSustain * effects.Powers.MoreTheMerrierBlock * effects.Powers.PlayerFirstAidBlock * (effects.Powers.BackToBasics ? BackToBasicsMultiplier : 1m);
     }
 
     private static bool ModifyEnemyHeal(ref CombatHotState s, HotRules rules, byte targetSlot, ref int amount, ref int __result)
@@ -1118,8 +1125,9 @@ internal static partial class HotKernelBridge
         {
             if (targetSlot == 0)
             {
-                decimal multiplier = GetNineDragonHealing(in s, effects.Powers.Feed) * effects.Powers.PlayerFirstAidHeal * (effects.Powers.BackToBasics ? BackToBasicsMultiplier : 1m);
+                decimal multiplier = GetNineDragonHealing(in s, effects.Powers.Feed) * effects.Powers.ProtectionForgeSustain * (effects.Powers.MoreTheMerrierHeal ?? 1m) * effects.Powers.PlayerFirstAidHeal * (effects.Powers.BackToBasics ? BackToBasicsMultiplier : 1m);
                 amount = (int)Math.Min(int.MaxValue, decimal.Truncate(amount * multiplier));
+                amount = CapGlassCannonHeal(in s, amount, effects.Powers.PlayerGlassCannonHealCap);
             }
             return true;
         }
@@ -1145,6 +1153,20 @@ internal static partial class HotKernelBridge
             return false;
         }
         return true;
+    }
+
+    private static int CapGlassCannonHeal(in CombatHotState s, int amount, decimal? cap)
+    {
+        // The native healing prefix leaves revival healing alone.
+        if (cap is not { } percent || s.Player.CurrentHp <= 0)
+            return amount;
+        return (int)HextechCombatHooks.ClampHealAmountToCap(s.Player.CurrentHp, s.Player.MaxHp, amount, percent);
+    }
+
+    private static void CapPostCombatGlassCannonHeal(in CombatHotState s, HotRules rules, ref int __result)
+    {
+        if (__result > 0 && CapturedRules.TryGetValue(rules.RulesSnapshot, out CombatEffects? effects))
+            __result = CapGlassCannonHeal(in s, __result, effects.Powers.PlayerGlassCannonHealCap);
     }
 
     private static void DoubleMiseryDebuffs(ref CombatHotState s, ref HotColdSidecar? cold, HotRules rules,

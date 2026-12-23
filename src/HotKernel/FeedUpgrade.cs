@@ -19,7 +19,8 @@ internal static partial class HotKernelBridge
         FeedUpgradeRune[] feeds = owner.Relics.OfType<FeedUpgradeRune>().ToArray();
         DragonScale[] dragons = owner.Relics.OfType<NineDragonPowerRune>()
             .Select(rune => new DragonScale(rune.SavedStacks, rune.DynamicVars["StackBonusPercent"].BaseValue / 100m, !rune.IsMelted)).ToArray();
-        if (feeds.Length == 0 && dragons.Length == 0)
+        if (feeds.Length == 0 && dragons.Length == 0
+            && !owner.Relics.Any(relic => relic is MoreTheMerrierRune { IsMelted: false } or IHextechPercentHpForge))
             return null;
 
         decimal otherScale = HextechMaxHpScaling.CombineScales(

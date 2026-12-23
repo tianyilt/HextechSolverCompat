@@ -102,7 +102,8 @@ internal static partial class HotKernelBridge
 
         if (effects.Powers.BigKnife && IsBigKnifeBladeInHandOrPlay(in s, in card, rules))
             __result = 0;
-        if (HasAvailableTriPrism(in s, rules, card.CardDefId, effects.Powers.TriPrism))
+        if (IsBlankCheckCard(rules, card.CardDefId, effects.Powers.BlankCheck)
+            || HasAvailableTriPrism(in s, rules, card.CardDefId, effects.Powers.TriPrism))
             __result = 0;
         if (__result == 0 && (effects.Enemy & EnemyEffects.Enlightenment) != 0)
             __result = 1;

@@ -58,8 +58,12 @@ internal static partial class HotKernelBridge
         throw new InvalidOperationException("The captured orb queue is unavailable.");
     }
 
+    private static bool UsesOrbOverflow(PowerEffects powers)
+        => powers.MadScientist != null || powers.AutomatonContractEntry != null
+            || powers.KingForgers?.Effects.Values.Any(forge => forge.Action == ForgeAction.OrbSlot) == true;
+
     private static IReadOnlyList<OrbModel> GetInlineLiveOrbs(OrbQueue queue)
-        => _capture?.Effects.Powers.MadScientist != null && queue.Orbs.Count > HotLimits.MaxOrbs
+        => queue.Orbs.Count > HotLimits.MaxOrbs && _capture is { } capture && UsesOrbOverflow(capture.Effects.Powers)
             ? queue.Orbs.Take(HotLimits.MaxOrbs).ToArray()
             : queue.Orbs;
 

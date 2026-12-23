@@ -27,10 +27,18 @@ internal static partial class HotKernelBridge
 
     private static HotCardKeywordMask GetCorrosiveWavePlayKeywords(ref HotCard card, HotRules rules)
     {
+        if (HasEvolution(rules, in card))
+            return card.LocalKeywordsMask | HotCardKeywordMask.Exhaust;
         var id = rules.Cards[card.CardDefId].CardId;
-        if (id is HotCustomCardId.CorrosiveWave or HotCustomCardId.SovereignBlade
+        if (id is HotCustomCardId.CorrosiveWave or HotCustomCardId.SovereignBlade or HotCustomCardId.Hang
             && CapturedRules.TryGetValue(rules.RulesSnapshot, out CombatEffects? effects)
-            && (id == HotCustomCardId.CorrosiveWave ? effects.Powers.CorrosiveWaveUpgrade : effects.Powers.MyriadSwordsEntry != null))
+            && (id switch
+            {
+                HotCustomCardId.CorrosiveWave => effects.Powers.CorrosiveWaveUpgrade,
+                HotCustomCardId.SovereignBlade => effects.Powers.MyriadSwordsEntry != null,
+                HotCustomCardId.Hang => effects.Powers.HangUpgrade,
+                _ => false,
+            }))
             return card.LocalKeywordsMask | HotCardKeywordMask.Exhaust;
         return card.LocalKeywordsMask;
     }

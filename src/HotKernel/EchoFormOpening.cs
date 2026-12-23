@@ -12,12 +12,17 @@ internal static partial class HotKernelBridge
         => HextechPlayerContextHelper.IsSilentPlayer(player)
             && player.Relics.Any(relic => relic is SerpentFormUpgradeRune && !relic.IsMelted);
 
+    private static bool HasOpeningMythicFormUpgrade(Player player)
+        => HextechPlayerContextHelper.IsFoolPlayer(player)
+            && player.GetRelic<MythicFormUpgradeRune>() is { IsMelted: false };
+
     private static bool RequiresNativeOpeningForms(Player player, PlayerCombatState combat)
     {
         bool echo = player.GetRelic<EchoFormUpgradeRune>() is { IsMelted: false };
         bool serpent = HasOpeningSerpentFormUpgrade(player);
+        bool mythic = HasOpeningMythicFormUpgrade(player);
         return combat.AllCards.Where(card => card.Pile?.Type is PileType.Hand or PileType.Draw or PileType.Discard)
-            .Where(card => (echo && card is EchoForm) || (serpent && card is SerpentForm))
+            .Where(card => (echo && card is EchoForm) || (serpent && card is SerpentForm) || (mythic && card is MythicForm))
             .Skip(1).Any();
     }
 

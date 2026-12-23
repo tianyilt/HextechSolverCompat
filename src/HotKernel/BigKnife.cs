@@ -65,7 +65,8 @@ internal static partial class HotKernelBridge
     private static void ApplyBigKnifeStarCost(in CombatHotState s, in HotCard card, HotRules rules, ref int __result)
     {
         if (CapturedRules.TryGetValue(rules.RulesSnapshot, out CombatEffects? prismEffects)
-            && HasAvailableTriPrism(in s, rules, card.CardDefId, prismEffects.Powers.TriPrism))
+            && (IsBlankCheckCard(rules, card.CardDefId, prismEffects.Powers.BlankCheck)
+                || HasAvailableTriPrism(in s, rules, card.CardDefId, prismEffects.Powers.TriPrism)))
             __result = 0;
         if (__result > 0 && (card.Flags & HotCardFlags.HasStarCostX) == 0
             && CapturedRules.TryGetValue(rules.RulesSnapshot, out CombatEffects? effects) && effects.Powers.BigKnife

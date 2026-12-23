@@ -13,7 +13,7 @@ internal static partial class HotKernelBridge
             ? new(rune.Id.Entry, rune.DynamicVars["OrbSlots"].IntValue)
             : null;
 
-    private static void DefineMadScientist(HotRootBuilder.BuilderContext ctx, ref CombatHotState hot,
+    private static void DefineMadScientist(HotRootBuilder.BuilderContext ctx,
         MadScientistEffect scientist)
     {
         int index = ctx.Relics.FindIndex(def => def.Entry == scientist.Entry);
@@ -21,7 +21,6 @@ internal static partial class HotKernelBridge
             throw Unsupported("Mad Scientist definition could not be captured");
 
         ctx.Relics[index] = CreateBridgeRelic((ushort)index, scientist.Entry, HotHookMask.AfterOrbChanneled, false);
-        CaptureOrbOverflow(ctx, ref hot);
     }
 
     private static void ApplyMadScientist(ref CombatHotState s, HotRules rules, HotHookMask hook,
