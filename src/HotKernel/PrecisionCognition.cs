@@ -52,5 +52,6 @@ internal static partial class HotKernelBridge
     private static bool IsPrecisionTurnStartRelic(bool eligible, string? entry, HotRules rules)
         => eligible || (entry != null && CapturedRules.TryGetValue(rules.RulesSnapshot, out CombatEffects? effects)
             && (effects.Powers.PrecisionEntry == entry || effects.Powers.UnbrokenSong?.Entry == entry
-                || effects.Powers.ImmortalBoneEntry == entry || effects.Powers.SummonForge?.Entry == entry || effects.Powers.NecrobinderForge?.Entry == entry || effects.Powers.HappyAccident?.Entry == entry || effects.Powers.BlankCheck?.Entry == entry));
+                || effects.Powers.ImmortalBoneEntry == entry || effects.Powers.SummonForge?.Entry == entry || effects.Powers.NecrobinderForge?.Entry == entry || effects.Powers.HappyAccident?.Entry == entry || effects.Powers.BlankCheck?.Entry == entry || effects.Powers.Misery?.Entry == entry
+                || effects.Powers.RoyaltiesUpgradeEntry == entry));
 }

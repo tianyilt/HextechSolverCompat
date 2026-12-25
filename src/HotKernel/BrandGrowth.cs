@@ -22,7 +22,8 @@ internal static partial class HotKernelBridge
             transpiler: new HarmonyMethod(typeof(HotKernelBridge), nameof(ReplaceReadonlySpanIndexers)));
         harmony.Patch(AccessTools.DeclaredMethod(typeof(HotPlanMaterializer), nameof(HotPlanMaterializer.MaterializeFromSteps)),
             postfix: new HarmonyMethod(typeof(HotKernelBridge), nameof(ReportBrandGrowth)),
-            transpiler: new HarmonyMethod(typeof(HotKernelBridge), nameof(ReplaceReadonlySpanIndexers)));
+            transpiler: new HarmonyMethod(typeof(HotKernelBridge), nameof(MaterializeStrikeGrowth)));
+        InstallStrikeGrowth();
         _brandGrowth = GrowthSourceMirrors.Register("HextechSolverCompat.BrandUpgrade",
             () => ModelDb.Card<Brand>(),
             card => card is Brand && card.Owner?.Relics.Any(relic => relic is BrandUpgradeRune && !relic.IsMelted) == true,
@@ -30,16 +31,24 @@ internal static partial class HotKernelBridge
     }
 
     // CombatSolver treats its last growth slot as padding. Retain it in packed branches.
-    private static void SaveBrandGrowth(ref CombatHotState s, out ushort __state)
-        => __state = s.Growth[BrandGrowthSlot];
+    private static void SaveBrandGrowth(ref CombatHotState s, out (ushort Brand, byte StrikeLow, byte StrikeHigh) __state)
+        => __state = (s.Growth[BrandGrowthSlot], s.PadCore1, s.PadCore2);
 
-    private static void RestoreBrandGrowth(ref CombatHotState s, ushort __state)
-        => s.Growth[BrandGrowthSlot] = __state;
+    private static void RestoreBrandGrowth(ref CombatHotState s, (ushort Brand, byte StrikeLow, byte StrikeHigh) __state)
+    {
+        s.Growth[BrandGrowthSlot] = __state.Brand;
+        s.PadCore1 = __state.StrikeLow;
+        s.PadCore2 = __state.StrikeHigh;
+    }
 
     private static void AddBrandGrowthCredit(in CombatHotState s, in HotSearchPolicy policy, ref int credit, ref int count)
     {
-        if (policy.IgnoreLongTermRewards || s.Growth[BrandGrowthSlot] == 0)
+        if (policy.IgnoreLongTermRewards)
             return;
+
+        int strikes = GetStrikeGrowth(in s);
+        count += strikes;
+        credit += policy.EffectiveGrowthBudgets.Get(_strikeGrowth) * strikes;
 
         int budget = policy.EffectiveGrowthBudgets.Get(_brandGrowth);
         if (budget > 0)

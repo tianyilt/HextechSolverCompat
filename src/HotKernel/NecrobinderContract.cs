@@ -35,13 +35,17 @@ internal static partial class HotKernelBridge
 
     private static bool IsSponsorOpeningOrRewardRelic(RelicModel relic)
     {
+        if (IsAbyssalContract(relic, 1))
+            return true;
+
         var type = relic.GetType();
         return type.Assembly.GetName().Name == "HextechRunesSponsorPack"
             && type.FullName is "HextechRunesSponsorPack.StarlightSparkleRune" or "HextechRunesSponsorPack.GoldStarRelic"
                 or "HextechRunesSponsorPack.EnchantmentMasterRune" or "HextechRunesSponsorPack.EntropyForge"
                 or "HextechRunesSponsorPack.BasicForge" or "HextechRunesSponsorPack.EnchantmentForge"
                 or "HextechRunesSponsorPack.ArcaneForge" or "HextechRunesSponsorPack.DollysMirrorForge"
-                or "HextechRunesSponsorPack.EvolutionForge" or "HextechRunesSponsorPack.MysticForge";
+                or "HextechRunesSponsorPack.EvolutionForge" or "HextechRunesSponsorPack.MysticForge"
+                or "HextechRunesSponsorPack.CosplayRune";
     }
 
     private static void ValidateSponsorPackBinary(AbstractModel model)

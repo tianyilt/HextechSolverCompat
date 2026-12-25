@@ -111,5 +111,8 @@ internal static partial class HotKernelBridge
         if (powers.EnemyFirebrand && !_resolvingBurn && !scratch.NeedsChoice)
             HotCombatEngine.ApplyPower(ref s, ref cold, rules, scratch, args.TargetSlot, args.ActorSlot,
                 powers.BurnDefId, 2, isCardSource: args.CardDefId != 0);
+        if (powers.EnemyCorrosion && args.TargetSlot == 0 && !scratch.NeedsChoice)
+            HotCombatEngine.ApplyPowerById(ref s, ref cold, rules, scratch, 0, args.ActorSlot,
+                HotPowerId.FrailPower, 1, isCardSource: args.CardDefId != 0);
     }
 }

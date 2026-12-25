@@ -29,7 +29,7 @@ internal static partial class HotKernelBridge
     private static bool FormatMultiUpgradedDefendTitle(string id, int upgrade, ref string __result)
     {
         if (upgrade <= 1 || ModelDb.AllCards.FirstOrDefault(card => card.Id.Entry == id) is not { } canonical
-            || !DefendUpgradeRune.IsBasicDefend(canonical))
+            || (!DefendUpgradeRune.IsBasicDefend(canonical) && !StrikeUpgradeRune.IsBasicStrike(canonical)))
             return true;
 
         __result = $"{canonical.Title}+{upgrade}";
@@ -38,7 +38,9 @@ internal static partial class HotKernelBridge
 
     private static void EnableCanonicalDefendUpgrades(HotRootBuilder.BuilderContext __instance, CardModel liveCard)
     {
-        if (_capture?.Effects.Powers.DefendUpgrade == true && DefendUpgradeRune.IsBasicDefend(liveCard))
+        if (_capture?.Effects.Powers is { } powers
+            && ((powers.DefendUpgrade && DefendUpgradeRune.IsBasicDefend(liveCard))
+                || (powers.StrikeUpgrade && StrikeUpgradeRune.IsBasicStrike(liveCard))))
             SetDefendMaxUpgradeLevel(__instance.Cards[__instance.EnsureCanonicalCardDef(liveCard)], byte.MaxValue);
     }
 
@@ -49,7 +51,7 @@ internal static partial class HotKernelBridge
     {
         if (cold?.DampenEntries is not { } entries
             || !CapturedRules.TryGetValue(rules.RulesSnapshot, out CombatEffects? effects)
-            || !effects.Powers.DefendUpgrade)
+            || (!effects.Powers.DefendUpgrade && !effects.Powers.StrikeUpgrade))
             return;
 
         for (int i = __state; i < entries.Length; i++)
@@ -58,29 +60,45 @@ internal static partial class HotKernelBridge
             if (entry.OriginalUpgrade <= 1)
                 continue;
             int index = HotCombatEngine.FindCardIndexByUidAnyPile(in s, entry.CardUid);
-            if (index >= 0 && IsUpgradeableBasicDefend(rules.Cards[s.Cards[index].CardDefId]))
-                s.Cards[index].Var1Delta -= (short)(3 * (entry.OriginalUpgrade - 1));
+            if (index < 0)
+                continue;
+            ref HotCard card = ref s.Cards[index];
+            HotCardDef def = rules.Cards[card.CardDefId];
+            short extra = (short)(3 * (entry.OriginalUpgrade - 1));
+            if (effects.Powers.DefendUpgrade && IsUpgradeableBasicDefend(def))
+                card.Var1Delta -= extra;
+            if (effects.Powers.StrikeUpgrade && IsUpgradeableBasicStrike(def))
+                card.Var0Delta -= extra;
         }
     }
 
-    private static void EnableDefendUpgrades(HotRootBuilder.BuilderContext ctx)
+    private static void EnableStarterUpgrades(HotRootBuilder.BuilderContext ctx, PowerEffects powers)
     {
         foreach (HotCardDef def in ctx.Cards)
-            if (IsUpgradeableBasicDefend(def))
+            if ((powers.DefendUpgrade && IsUpgradeableBasicDefend(def))
+                || (powers.StrikeUpgrade && IsUpgradeableBasicStrike(def)))
                 SetDefendMaxUpgradeLevel(def, byte.MaxValue);
     }
 
     private static bool IsUpgradeableBasicDefend(HotCardDef def)
         => def.Rarity == CardRarity.Basic && def.IsDefendTag;
 
+    private static bool IsUpgradeableBasicStrike(HotCardDef def)
+        => def.Rarity == CardRarity.Basic && def.IsStrikeTag;
+
     private static void AddDefendUpgradeBlock(ref CombatHotState s, HotRules rules, int cardIdx, bool __result)
     {
         if (!__result || !CapturedRules.TryGetValue(rules.RulesSnapshot, out CombatEffects? effects)
-            || !effects.Powers.DefendUpgrade)
+            || (!effects.Powers.DefendUpgrade && !effects.Powers.StrikeUpgrade))
             return;
 
         ref HotCard card = ref s.Cards[cardIdx];
-        if (card.UpgradeLevel > 1 && IsUpgradeableBasicDefend(rules.Cards[card.CardDefId]))
+        if (card.UpgradeLevel <= 1)
+            return;
+        HotCardDef def = rules.Cards[card.CardDefId];
+        if (effects.Powers.DefendUpgrade && IsUpgradeableBasicDefend(def))
             card.Var1Delta += 3;
+        if (effects.Powers.StrikeUpgrade && IsUpgradeableBasicStrike(def))
+            card.Var0Delta += 3;
     }
 }

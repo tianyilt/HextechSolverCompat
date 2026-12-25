@@ -133,6 +133,7 @@ internal static partial class HotKernelBridge
         InstallTwilightVeil(harmony);
         InstallEnergyForger(harmony);
         InstallEvolutionForge(harmony);
+        InstallPrelude(harmony);
         InstallFeedUpgrade(harmony);
         InstallEnemyDualWield(harmony);
         InstallDefendUpgrade(harmony);
@@ -140,6 +141,7 @@ internal static partial class HotKernelBridge
             prefix: nameof(ApplyWhirlwindUpgrade));
         InstallJeweledGauntlet(harmony);
         InstallNearDeathFeast(harmony);
+        InstallEnemySoulEater(harmony);
         InstallDrawYourSword(harmony);
         InstallTormentor(harmony);
         InstallPrecisionCognition(harmony);
@@ -149,6 +151,8 @@ internal static partial class HotKernelBridge
         InstallEnlightenment(harmony);
         InstallBigKnife(harmony);
         InstallManipulateReality(harmony);
+        InstallMiseryCardSource(harmony);
+        Patch(harmony, typeof(HotRegentNecro), "TryExecuteCustomCardBody", prefix: nameof(PlayUpgradedCrashLanding));
         InstallNightmare(harmony);
         InstallDuffsVintage(harmony);
         Patch(harmony, typeof(HotPiles), nameof(HotPiles.ShuffleDiscardIntoDraw), postfix: nameof(ApplyEnemyRecycleBin));
@@ -186,8 +190,8 @@ internal static partial class HotKernelBridge
         => model is SwiftAndSafeRune or BigStrengthRune or GlassCannonRune or HeavyHitterRune or TapDanceRune or ForgottenSoulRune
             or BoneGuardRune or BigKnifeRune or ImmortalBoneRune or VampireCrawlerRune or MyriadSwordsRune or NineDragonPowerRune or GrowingStrongerRune or HittingStrideRune or DeadeyeRune or KingdomArmyRune or UniversalScopeRune or MoreUniversalScopeRune or MostUniversalScopeRune or DualWieldRune or JeweledGauntletRune or FanTheHammerRune or InfiniteLoopRune or EurekaRune or DeviantCognitionRune or BurningInterestRune or InfernalConduitRune or TauntRune or BodyguardUpgradeRune or SoulUpgradeRune or WhirlwindUpgradeRune or MadScientistRune or OrbSymbiosisRune or HappyAccidentRune or ClawUpgradeRune or BrandUpgradeRune or ExplosionArtRune
             or BlockForge or PreparedForge or VigorForge or NecrobinderForge or SummonForge or SummonForthRune or StarsForge or SilverStarsForge or CantTouchThisRune or CorruptedBranchRune
-            or UltimateRefreshRune or HastyScribbleRune or FirstAidKitRune or UnbrokenSongRune or MyShiniesUpgradeRune or FeedUpgradeRune or DefendUpgradeRune or EightPennyGateRune or PrecisionCognitionRune or DrawYourSwordRune or CoreOverloadRune or VoltaicUpgradeRune or TarotClothRune or BladeWaltzRune or BloodthirstRune or ColorDiscoveryRune or GiantSlayerRune or PactsEndUpgradeRune or HangUpgradeRune or ScaredStiffRune or LifeFlowRune or SingularityAIRune or BlankCheckRune or HeldShotRune or TriPrismRune or TanksShieldRune or StormUpgradeRune or ArcanePunchRune or RekindleRune or UnsealedThroneRune or ClownCollegeRune or MixedFeelingsRune or ViolentChordUpgradeRune
-            or BackToBasicsRune or CircleOfDeathRune or PartingShotRune or MasterOfDualityRune or FuriousGlareRune or CorpseExplosionRune or ShrinkRayRune or GrandFinaleUpgradeRune or SkyDrillUpgradeRune or VenerateUpgradeRune or GalacticGiftRune or RallyingCallRune or CorrosiveWaveUpgradeRune or JackpotUpgradeRune or OblivionUpgradeRune or MiseryUpgradeRune
+            or UltimateRefreshRune or HastyScribbleRune or FirstAidKitRune or UnbrokenSongRune or MyShiniesUpgradeRune or FeedUpgradeRune or BorrowedTimeUpgradeRune or CrashLandingUpgradeRune or ReflectUpgradeRune or DefendUpgradeRune or StrikeUpgradeRune or EightPennyGateRune or PrecisionCognitionRune or DrawYourSwordRune or CoreOverloadRune or VoltaicUpgradeRune or TarotClothRune or BladeWaltzRune or BloodthirstRune or ColorDiscoveryRune or GiantSlayerRune or PactsEndUpgradeRune or HangUpgradeRune or ScaredStiffRune or LifeFlowRune or SingularityAIRune or BlankCheckRune or GoldrendRune or BashUpgradeRune or RageUpgradeRune or GroundedRune or HeldShotRune or TriPrismRune or TanksShieldRune or StormUpgradeRune or ArcanePunchRune or RekindleRune or UnsealedThroneRune or ClownCollegeRune or MixedFeelingsRune or ViolentChordUpgradeRune
+            or BackToBasicsRune or CircleOfDeathRune or PartingShotRune or MasterOfDualityRune or FuriousGlareRune or CorpseExplosionRune or ShrinkRayRune or GrandFinaleUpgradeRune or SkyDrillUpgradeRune or VenerateUpgradeRune or GalacticGiftRune or RallyingCallRune or CorrosiveWaveUpgradeRune or JackpotUpgradeRune or OblivionUpgradeRune or MiseryRune or MiseryUpgradeRune or RoyaltiesUpgradeRune or OminousPactRune
             // Combat entry and BeforeCombatStart effects are already in the live root, even at turn-one setup.
             or BadgeBrothersRune or BeginningAndEndRune or EasyDoesItRune or ForbiddenGrimoireRune or GhostFormRune
             or HardBonesRune or KeystoneHunterRune or MonarchsGazeRune or OverlordBloodArmorRune or StartupRoutineRune
@@ -195,7 +199,7 @@ internal static partial class HotKernelBridge
             or SilverHpForge or GoldHpForge or PrismaticLifeForge or AdroitForge or SlumberingEssenceForge
             or DrawForge or RecoveryForge or HourglassForge or EnergyForge or AimForge or StretchForge
             or SilverOrbForge or OrbSlotForge or ForgingForge
-            or WizardlyThinkingRune
+            or WizardlyThinkingRune or PreludeRune or ManipulateRealityRune
             or ArrowForge or ArtifactForge or BufferForge or ConstitutionForge or DarkEmbraceForge or DexterityForge
             or DisasterForge or EchoForge or FireworksForge or FleshForge or FocusForge or GoldFocusForge
             or JuggernautForge or NoxiousFumesForge or PlatingForge or PocketForge or PrismaticArtifactForge
@@ -249,6 +253,10 @@ internal static partial class HotKernelBridge
             PlayerFirstAidBlock: owner.Relics.OfType<FirstAidKitRune>().Where(relic => !relic.IsMelted)
                 .Aggregate(1m, (multiplier, _) => multiplier * 1.25m),
             KingForgers: CaptureKingForgers(owner),
+            Prelude: HasOpeningPrelude(owner),
+            CrashLandingUpgrade: owner.GetRelic<CrashLandingUpgradeRune>() is { IsMelted: false },
+            PersistentRage: owner.GetRelic<RageUpgradeRune>() is { IsMelted: false },
+            PersistentReflect: owner.GetRelic<ReflectUpgradeRune>() is { IsMelted: false },
             ProtectionForgeSustain: HextechForgeCoefficientHelper.GetSustainMultiplier(owner),
             PlayerFirstAidHeal: owner.Relics.Any(relic => relic is FirstAidKitRune) ? 1.25m : 1m,
             Feed: CaptureFeedUpgrade(owner),
@@ -260,6 +268,7 @@ internal static partial class HotKernelBridge
             UniversalScope: CaptureUniversalScope(owner),
             KingdomArmy: CaptureKingdomArmy(owner),
             DefendUpgrade: owner.GetRelic<DefendUpgradeRune>() != null,
+            StrikeUpgrade: owner.GetRelic<StrikeUpgradeRune>() is { IsMelted: false },
             UnbrokenSong: HextechPlayerContextHelper.IsFoolPlayer(owner) && owner.GetRelic<UnbrokenSongRune>() is { IsMelted: false } song
                 ? new(song.Id.Entry, song.DynamicVars["StretchPower"].IntValue) : null,
             JackpotUpgrade: owner.GetRelic<JackpotUpgradeRune>() != null,
@@ -273,6 +282,7 @@ internal static partial class HotKernelBridge
             EchoFormOpeningPlay: owner.GetRelic<EchoFormUpgradeRune>() is { IsMelted: false },
             SerpentFormOpeningPlay: HasOpeningSerpentFormUpgrade(owner),
             MythicFormOpeningPlay: HasOpeningMythicFormUpgrade(owner),
+            VoidFormOpeningPlay: HasOpeningVoidFormUpgrade(owner),
             ViolentChordEntry: HextechPlayerContextHelper.IsFoolPlayer(owner)
                 ? owner.GetRelic<ViolentChordUpgradeRune>()?.Id.Entry : null,
             HeavenlyDrillEntry: owner.GetRelic<SkyDrillUpgradeRune>()?.Id.Entry,
@@ -305,6 +315,7 @@ internal static partial class HotKernelBridge
                     MonsterHexKind.DualWield => EnemyEffects.None, // Captured as an enemy attack modifier.
                     MonsterHexKind.ShrinkerBeetle => EnemyEffects.None, // Opening Shrink is captured natively.
                     MonsterHexKind.BlueCandleMedkit or MonsterHexKind.SkulkingColony => EnemyEffects.None,
+                    MonsterHexKind.PunchConstruct => EnemyEffects.None, // Artifact after moves with a Defend intent.
                     MonsterHexKind.MechaKnight => EnemyEffects.None, // Captured as an attack move effect.
                     MonsterHexKind.AncientWine => EnemyEffects.None, // Captured as a Skill-triggered heal.
                     MonsterHexKind.LivingFog => EnemyEffects.None, // Skill play cap.
@@ -324,6 +335,7 @@ internal static partial class HotKernelBridge
                     MonsterHexKind.SoulFysh => EnemyEffects.None, // Captured as an after-shuffle card insertion.
                     MonsterHexKind.TwilightVeil => EnemyEffects.None, // Mirrored after player-side Block gains.
                     MonsterHexKind.VineShambler => EnemyEffects.None, // Captured as a periodic Tangled application.
+                    MonsterHexKind.SoulEater => EnemyEffects.None, // Runs at the modifier AfterDeath boundary.
                     MonsterHexKind.RecycleBin => EnemyEffects.None, // Captured as a shuffle-order modifier.
                     MonsterHexKind.DuffsVintage => EnemyEffects.None, // Captured as hand retention and a cost increase.
                     MonsterHexKind.RedEnvelope => EnemyEffects.None, // Natural gold rewards are removed natively.
@@ -360,9 +372,11 @@ internal static partial class HotKernelBridge
                     MonsterHexKind.IGrip => EnemyEffects.IGrip,
                     MonsterHexKind.FanTheHammer => EnemyEffects.FanTheHammer,
                     MonsterHexKind.EightPennyGate => EnemyEffects.EightPennyGate,
+                    MonsterHexKind.ForbiddenGrimoire => EnemyEffects.None, // Native card reward selection.
                     MonsterHexKind.PandorasBox => EnemyEffects.PandorasBox,
                     MonsterHexKind.LagavulinMatriarch => EnemyEffects.LagavulinMatriarch,
                     MonsterHexKind.Archmage => EnemyEffects.Archmage,
+                    MonsterHexKind.Doomsday => EnemyEffects.None, // Applies Disintegration before the enemy turn.
                     MonsterHexKind.DivineIntervention => EnemyEffects.DivineIntervention,
                     MonsterHexKind.BloodPact => EnemyEffects.BloodPact,
                     MonsterHexKind.EscapePlan => EnemyEffects.EscapePlan,
@@ -372,7 +386,7 @@ internal static partial class HotKernelBridge
                     MonsterHexKind.FeyMagic => EnemyEffects.None, // Captured as a pending player debuff.
                     MonsterHexKind.DevilsDance => EnemyEffects.None, // Captured as a per-enemy healing trigger.
                     MonsterHexKind.Bloodthirst => EnemyEffects.None, // Captured as a damage-based heal.
-                    MonsterHexKind.ShrinkRay or MonsterHexKind.Firebrand or MonsterHexKind.OminousPact => EnemyEffects.None, // Damage-triggered powers.
+                    MonsterHexKind.ShrinkRay or MonsterHexKind.Firebrand or MonsterHexKind.OminousPact or MonsterHexKind.Corrosion => EnemyEffects.None, // Damage-triggered powers.
                     MonsterHexKind.Queen => EnemyEffects.Queen,
                     MonsterHexKind.GoldenSpatula => EnemyEffects.GoldenSpatula,
                     MonsterHexKind.ProteinShake => EnemyEffects.ProteinShake,
@@ -384,6 +398,7 @@ internal static partial class HotKernelBridge
                     MonsterHexKind.HandOfBaron => EnemyEffects.HandOfBaron,
                     MonsterHexKind.ReforgedHelmet => EnemyEffects.ReforgedHelmet,
                     MonsterHexKind.MasterOfDuality => EnemyEffects.None, // Captured as temporary stat losses.
+                    MonsterHexKind.Overflow => EnemyEffects.None, // Enemy damage and Block; player max energy.
                     MonsterHexKind.GlassCannon => EnemyEffects.None, // Captured as damage scaling and a healing cap.
                     MonsterHexKind.AstralBody => EnemyEffects.AstralBody,
                     MonsterHexKind.FossilStalker => EnemyEffects.FossilStalker,
@@ -408,8 +423,12 @@ internal static partial class HotKernelBridge
             }
 
             var activeHexes = modifier.GetActiveMonsterHexes();
+            if (activeHexes.Contains(MonsterHexKind.Doomsday))
+                powers = powers with { EnemyDoomsday = new HextechEnemyHexContext(modifier).TierValue(MonsterHexKind.Doomsday, 1, 1, 2) };
             if (activeHexes.Contains(MonsterHexKind.TwilightVeil))
                 powers = powers with { EnemyTwilightVeil = true };
+            if (activeHexes.Contains(MonsterHexKind.PunchConstruct))
+                powers = powers with { PunchConstructMoves = [] };
             if (activeHexes.Contains(MonsterHexKind.MechaKnight))
                 powers = powers with { MechaKnightMoves = [] };
             if (activeHexes.Contains(MonsterHexKind.AttackDefenseUnity))
@@ -464,8 +483,10 @@ internal static partial class HotKernelBridge
             powers = powers with
             {
                 EnemyShrinkRay = modifier.HasActiveMonsterHex(MonsterHexKind.ShrinkRay),
+                EnemyCorrosion = modifier.HasActiveMonsterHex(MonsterHexKind.Corrosion),
                 EnemyFirebrand = modifier.HasActiveMonsterHex(MonsterHexKind.Firebrand),
                 EnemyOminousPact = modifier.HasActiveMonsterHex(MonsterHexKind.OminousPact),
+                EnemySoulEater = activeHexes.Contains(MonsterHexKind.SoulEater) ? CaptureEnemySoulEater(state) : null,
             };
             if (modifier.HasActiveMonsterHex(MonsterHexKind.Bloodthirst))
                 powers = powers with { EnemyBloodthirstFraction = context.TierValue(MonsterHexKind.Bloodthirst, 0.20m, 0.35m, 0.50m) };
@@ -589,6 +610,8 @@ internal static partial class HotKernelBridge
                     TestSubjectPainfulStabs = context.TierValue(MonsterHexKind.TestSubject, 1, 2, 2),
                 };
             powers = powers with { EnemyMasterOfDuality = modifier.HasActiveMonsterHex(MonsterHexKind.MasterOfDuality) };
+            if (modifier.HasActiveMonsterHex(MonsterHexKind.Overflow))
+                powers = powers with { EnemyOverflowMultiplier = 1m + context.TierValue(MonsterHexKind.Overflow, 0.30m, 0.40m, 0.50m) };
             if (modifier.HasActiveMonsterHex(MonsterHexKind.GlassCannon))
                 powers = powers with { GlassCannonDamage = 1m + context.TierValue(MonsterHexKind.GlassCannon, 0.30m, 0.40m, 0.50m) };
             if ((effects & EnemyEffects.AstralBody) != 0)
@@ -792,8 +815,18 @@ internal static partial class HotKernelBridge
                     playerDamageMultiplier *= BackToBasicsMultiplier;
                     powers = powers with { BackToBasics = true };
                     break;
+                case ManipulateRealityRune:
+                    powers = powers with { PlayerManipulateRealityEntry = relic.Id.Entry };
+                    break;
+                case MiseryRune misery:
+                    powers = powers with { Misery = new(relic.Id.Entry, CaptureSingularityAI(owner, 1),
+                        misery.DynamicVars.Strength.IntValue, misery.DynamicVars.Dexterity.IntValue) };
+                    break;
                 case MiseryUpgradeRune:
                     powers = powers with { MiseryRuneEntry = relic.Id.Entry };
+                    break;
+                case RoyaltiesUpgradeRune:
+                    powers = powers with { RoyaltiesUpgradeEntry = relic.Id.Entry };
                     break;
                 case CorpseExplosionRune:
                     powers = powers with { CorpseExplosionEntry = relic.Id.Entry };
@@ -805,6 +838,9 @@ internal static partial class HotKernelBridge
                     if (powers.ShrinkRayEntry != null && powers.ShrinkRayAmount != shrink)
                         throw Unsupported("Shrink Ray copies have different Shrink amounts");
                     powers = powers with { ShrinkRayEntry = relic.Id.Entry, ShrinkRayAmount = (int)shrink };
+                    break;
+                case OminousPactRune:
+                    powers = powers with { OminousPactEntry = relic.Id.Entry };
                     break;
                 case FuriousGlareRune:
                     decimal strengthPerStack = relic.DynamicVars.Strength.BaseValue;
@@ -842,6 +878,9 @@ internal static partial class HotKernelBridge
                     if (powers.LifeFlow is { } existingFlow && existingFlow.HealFraction != healFraction)
                         throw Unsupported("Life Flow copies have different healing percentages");
                     powers = powers with { LifeFlow = new(flow.Id.Entry, healFraction) };
+                    break;
+                case BorrowedTimeUpgradeRune:
+                    powers = powers with { BorrowedTimeUpgradeEntry = relic.Id.Entry };
                     break;
                 case HangUpgradeRune:
                     powers = powers with { HangUpgrade = true };
@@ -933,6 +972,15 @@ internal static partial class HotKernelBridge
                     if (powers.PlayerTanksShieldEntry != null && powers.PlayerTanksShieldBlock != shieldBlock)
                         throw Unsupported("Tanks' Shield copies have different Block amounts");
                     powers = powers with { PlayerTanksShieldEntry = shield.Id.Entry, PlayerTanksShieldBlock = (int)shieldBlock };
+                    break;
+                case GoldrendRune goldrend:
+                    powers = powers with { PlayerGoldrendEntry = relic.Id.Entry, GoldrendPerHit = goldrend.DynamicVars["CountPerHit"].IntValue };
+                    break;
+                case BashUpgradeRune:
+                    powers = powers with { BashUpgradeEntry = relic.Id.Entry };
+                    break;
+                case GroundedRune:
+                    powers = powers with { GroundedEntry = relic.Id.Entry };
                     break;
                 case HeldShotRune heldShot when HextechPlayerContextHelper.IsFoolPlayer(owner):
                     decimal heldShotBlock = heldShot.DynamicVars.Block.BaseValue;
@@ -1114,7 +1162,8 @@ internal static partial class HotKernelBridge
         }
 
         powers = powers with { BoneGuardMultipliers = boneGuardMultipliers.ToArray() };
-        if (powers.BurnEntry != null || powers.MyShiniesEntry != null)
+        if (powers.BurnEntry != null || powers.MyShiniesEntry != null || powers.PlayerGoldrendEntry != null
+            || powers.RoyaltiesUpgradeEntry != null)
         {
             powers = powers with
             {
@@ -1198,7 +1247,6 @@ internal static partial class HotKernelBridge
         if (turn <= 1 && (player.GetRelic<ReaperFormUpgradeRune>() != null
             || player.GetRelic<DemonFormUpgradeRune>() != null
             || RequiresNativeOpeningForms(player, playerCombat)
-            || player.GetRelic<VoidFormUpgradeRune>() != null
             || !string.IsNullOrWhiteSpace(player.GetRelic<SolidTimeRune>()?.SavedRemovedPowerCardsJson)))
         {
             task = null;
@@ -1307,7 +1355,8 @@ internal static partial class HotKernelBridge
         __result *= effects.StatsMultiplier * effects.Powers.GoldenSpatulaMultiplier * effects.Powers.BaronDamageMultiplier
             * effects.Powers.GoldrendDamageMultiplier * effects.Powers.GoliathSustainMultiplier
             * EnemyAnthonyBiasMultiplier(in s, effects.Powers)
-            * EnemyVitalityMultiplier(ref s, dealerSlot, effects) * effects.Powers.GlassCannonDamage;
+            * EnemyVitalityMultiplier(ref s, dealerSlot, effects) * effects.Powers.GlassCannonDamage
+            * effects.Powers.EnemyOverflowMultiplier;
         if ((effects.Enemy & EnemyEffects.AstralBody) != 0)
             __result *= 0.9m;
         if ((effects.Enemy & EnemyEffects.BigStrength) != 0)
@@ -1505,6 +1554,8 @@ internal static partial class HotKernelBridge
                 text.Append(";hextech_serpent_form_opening");
             if (effects.Powers.MythicFormOpeningPlay)
                 text.Append(";hextech_mythic_form_opening");
+            if (effects.Powers.VoidFormOpeningPlay)
+                text.Append(";hextech_void_form_opening");
             if (effects.Powers.EnemyBlueCandleMedkit)
                 text.Append(";hextech_enemy_blue_candle_medkit");
             if (effects.Powers.EnemySkulkingColony)
@@ -1628,9 +1679,13 @@ internal static partial class HotKernelBridge
             if (effects.Powers.GoldenSpatulaMultiplier != 1m)
                 text.Append(";hextech_golden_spatula=").Append(
                     effects.Powers.GoldenSpatulaMultiplier.ToString(CultureInfo.InvariantCulture));
+            if (effects.Powers.OminousPactEntry != null)
+                text.Append(";hextech_ominous_pact");
             if (effects.Powers.FuriousGlareEntry != null)
                 text.Append(";hextech_furious_glare=").Append(
                     effects.Powers.FuriousGlareStrength.ToString(CultureInfo.InvariantCulture));
+            if (effects.Powers.EnemySoulEater != null)
+                text.Append(";hextech_enemy_soul_eater");
             text.Append(";hextech_enemy_effects=").Append((ulong)effects.Enemy).Append('/')
                 .Append(effects.JudicatorBonus.ToString(CultureInfo.InvariantCulture));
             text.Append(";hextech_player_damage=")

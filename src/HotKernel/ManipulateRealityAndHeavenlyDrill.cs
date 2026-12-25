@@ -34,6 +34,20 @@ internal static partial class HotKernelBridge
             dstPile, dstOffset, createdByPlayer: false);
     }
 
+    private static void UpgradeManipulatedCard(ref CombatHotState s, ref HotColdSidecar? cold,
+        HotRules rules, byte activeRelicIdx, in HotHookArgs args)
+    {
+        if (activeRelicIdx >= rules.ActiveRelics.Length || args.CardUid == 0
+            || !CapturedRules.TryGetValue(rules.RulesSnapshot, out CombatEffects? effects)
+            || effects.Powers.PlayerManipulateRealityEntry is not { } entry
+            || rules.Relics[rules.ActiveRelics[activeRelicIdx].RelicDefId].Entry != entry)
+            return;
+
+        int index = HotCombatEngine.FindCardIndexByUidAnyPile(in s, args.CardUid);
+        if (index >= 0)
+            HotCombatEngine.UpgradeCard(ref s, rules, index, ref cold);
+    }
+
     private static void ApplyHeavenlyDrill(ref CombatHotState s, ref HotColdSidecar? cold,
         HotRules rules, HotExecScratch scratch, HotHookMask hook, byte activeRelicIdx, in HotHookArgs args)
     {

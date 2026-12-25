@@ -43,7 +43,7 @@ internal static partial class HotKernelBridge
         harmony.Patch(AccessTools.DeclaredMethod(typeof(HotRelics), "HandleAfterDamageReceived"),
             transpiler: new HarmonyMethod(typeof(HotKernelBridge), nameof(SplitCentennialPuzzleDraws)));
         Patch(harmony, typeof(HotCombatEngine), "DispatchHooksCore", postfix: nameof(DispatchEnemyCardAndTurnEffects));
-        Patch(harmony, typeof(HotCombatEngine), nameof(HotCombatEngine.DispatchHooks), postfix: nameof(ApplyInfiniteLoopEnergy));
+        Patch(harmony, typeof(HotCombatEngine), nameof(HotCombatEngine.DispatchHooks), postfix: nameof(ApplyCompatMaxEnergy));
         Patch(harmony, typeof(HotCombatEngine), "ComputeModifiedBlockDecimal", postfix: nameof(ModifyEnemyBlock));
         harmony.Patch(AccessTools.DeclaredMethod(typeof(HotCombatEngine), nameof(HotCombatEngine.GainBlockInternal)),
             transpiler: new HarmonyMethod(typeof(HotKernelBridge), nameof(InstallProteinShakeBlockConversion)));
@@ -70,6 +70,7 @@ internal static partial class HotKernelBridge
 
         AddSoulAndEnemyBranchState(ctx, ref hot, activeRelics, activeRelicDefIds);
         AddPowerEffectRules(ctx, ref hot, activeRelics, activeRelicDefIds);
+        DefineStrikeGrowth(ctx, ref hot, activeRelics, activeRelicDefIds);
         capture = _capture!;
         if (capture.Effects.Powers.PartingShot is { Damage: { } arrowDamage } parting)
         {
@@ -113,7 +114,7 @@ internal static partial class HotKernelBridge
 
         HotHookMask enemyHooks = capture.Effects.Powers.MiserableFateDivisor > 0
             || capture.Effects.Powers.SingularityAI != null
-            || capture.Effects.Powers.MountainBlockPercent > 0m
+            || capture.Effects.Powers.MountainBlockPercent > 0m || capture.Effects.Powers.EnemyDoomsday > 0
             ? HotHookMask.BeforeSideTurnStart : HotHookMask.None;
         if (capture.Effects.Powers.EnemyDuffsVintageThreshold > 0)
             enemyHooks |= HotHookMask.BeforeTurnEnd;
@@ -135,10 +136,12 @@ internal static partial class HotKernelBridge
             ctx.EnsureCanonicalCardDef(ModelDb.Card<Wither>());
         if ((capture.Effects.Enemy & EnemyEffects.Goldrend) != 0 || capture.Effects.Powers.EnemyBloodthirstFraction > 0m
             || capture.Effects.Powers.EnemyShrinkRay || capture.Effects.Powers.EnemyFirebrand
-            || capture.Effects.Powers.EnemyOminousPact)
+            || capture.Effects.Powers.EnemyOminousPact || capture.Effects.Powers.EnemyCorrosion)
             enemyHooks |= HotHookMask.AfterDamageGiven;
         if (capture.Effects.Powers.SingularityAI != null)
             EnsureEnemyStatusCards(ctx);
+        if (capture.Effects.Powers.EnemyOverflowMultiplier > 1m)
+            enemyHooks |= HotHookMask.ModifyMaxEnergy;
         if (capture.Effects.Powers.EnemyLoopDrawReduction > 0)
             enemyHooks |= HotHookMask.ModifyHandDraw;
         if (enemyHooks != HotHookMask.None)
@@ -265,12 +268,12 @@ internal static partial class HotKernelBridge
         }
     }
 
-    private static void ApplyInfiniteLoopEnergy(HotRules rules, HotHookMask hook, ref HotHookArgs args)
+    private static void ApplyCompatMaxEnergy(HotRules rules, HotHookMask hook, ref HotHookArgs args)
     {
         if (hook == HotHookMask.ModifyMaxEnergy && args.ActorSlot == 0
-            && CapturedRules.TryGetValue(rules.RulesSnapshot, out CombatEffects? effects)
-            && effects.InfiniteLoop is { } loop)
-            args.MaxEnergy = checked(args.MaxEnergy + loop.Energy);
+            && CapturedRules.TryGetValue(rules.RulesSnapshot, out CombatEffects? effects))
+            args.MaxEnergy = checked(args.MaxEnergy + (effects.InfiniteLoop?.Energy ?? 0)
+                + (effects.Powers.EnemyOverflowMultiplier > 1m ? 1 : 0));
     }
 
     private static void DispatchCompatRelics(ref CombatHotState s, ref HotColdSidecar? cold,
@@ -336,6 +339,8 @@ internal static partial class HotKernelBridge
             ApplyArcanePunch(ref s, rules, activeRelicIdx, in args);
         ApplyAutomatonContract(ref s, ref cold, rules, scratch, hook, activeRelicIdx, in args);
         ApplyNecrobinderContract(ref s, ref cold, rules, scratch, hook, activeRelicIdx, in args);
+        ApplyOminousPact(ref s, ref cold, rules, scratch, hook, activeRelicIdx, in args);
+        TrackStrikeGrowth(ref s, rules, hook, activeRelicIdx, in args);
         if (hook == HotHookMask.AfterSideTurnStart && args.Side == HotCombatSide.Player && args.ActorSlot == 0
             && activeRelicIdx < rules.ActiveRelics.Length && s.Player.CurrentHp > 0 && s.RoundNumber > 0 && !scratch.NeedsChoice
             && CapturedRules.TryGetValue(rules.RulesSnapshot, out CombatEffects? strideEffects)
@@ -350,6 +355,39 @@ internal static partial class HotKernelBridge
         ApplyPlayerMindOverMatter(ref s, ref cold, rules, scratch, hook, activeRelicIdx, in args);
         ApplyBlankCheck(ref s, ref cold, rules, scratch, hook, activeRelicIdx, ref args);
         ApplyKingForger(ref s, ref cold, rules, scratch, hook, activeRelicIdx, ref args);
+        ApplyBorrowedTimeUpgrade(ref s, ref cold, rules, scratch, hook, activeRelicIdx, in args);
+        if (hook == HotHookMask.AfterDamageGiven && args.TargetSlot >= 3 && args.Amount > 0
+            && (args.ActorSlot < 3 || args.CardDefId != 0)
+            && activeRelicIdx < rules.ActiveRelics.Length
+            && CapturedRules.TryGetValue(rules.RulesSnapshot, out CombatEffects? goldrendEffects)
+            && goldrendEffects.Powers.PlayerGoldrendEntry is { } goldrend
+            && rules.Relics[rules.ActiveRelics[activeRelicIdx].RelicDefId].Entry == goldrend)
+            GrantHextechGold(ref s, ref cold, rules, scratch, goldrendEffects.Powers.GoldrendPerHit, goldrendEffects.Powers);
+        if (hook == HotHookMask.AfterCardPlayed && args.ActorSlot == 0 && !scratch.NeedsChoice
+            && s.Player.CurrentHp > 0 && args.CardDefId != 0 && (uint)args.CardIdx < s.TotalCardCount
+            && activeRelicIdx < rules.ActiveRelics.Length
+            && rules.Cards[args.CardDefId] is { CardId: HotCustomCardId.Bash or HotCustomCardId.Break } bashCard
+            && CapturedRules.TryGetValue(rules.RulesSnapshot, out CombatEffects? bashEffects)
+            && bashEffects.Powers.BashUpgradeEntry is { } bash
+            && rules.Relics[rules.ActiveRelics[activeRelicIdx].RelicDefId].Entry == bash)
+        {
+            int strength = HotRegentNecro.GetVarInt(in s.Cards[args.CardIdx], bashCard,
+                "VulnerablePower", bashCard.GetMagic(s.Cards[args.CardIdx].UpgradeLevel));
+            if (strength > 0)
+                HotCombatEngine.ApplyPowerById(ref s, ref cold, rules, scratch, 0, 0,
+                    HotPowerId.StrengthPower, strength, isCardSource: true);
+        }
+        ApplyMisery(ref s, ref cold, rules, scratch, hook, activeRelicIdx, in args);
+        if (hook == HotHookMask.AfterSideTurnStart && args.Side == HotCombatSide.Player && args.ActorSlot == 0
+            && activeRelicIdx < rules.ActiveRelics.Length
+            && CapturedRules.TryGetValue(rules.RulesSnapshot, out CombatEffects? royaltiesEffects)
+            && royaltiesEffects.Powers.RoyaltiesUpgradeEntry is { } royalties
+            && rules.Relics[rules.ActiveRelics[activeRelicIdx].RelicDefId].Entry == royalties)
+        {
+            int amount = HotCombatEngine.GetPowerAmountById(in s, rules, 0, HotPowerId.RoyaltiesPower);
+            if (amount > 0)
+                GrantHextechGold(ref s, ref cold, rules, scratch, amount, royaltiesEffects.Powers);
+        }
         if (hook == HotHookMask.ModifyMaxEnergy && args.ActorSlot == 0
             && activeRelicIdx < rules.ActiveRelics.Length
             && CapturedRules.TryGetValue(rules.RulesSnapshot, out CombatEffects? eurekaEffects)
@@ -407,6 +445,8 @@ internal static partial class HotKernelBridge
         if (hook == HotHookMask.AfterOrbChanneled)
             ApplyOrbSymbiosis(ref s, ref cold, rules, scratch, activeRelicIdx, in args);
         ApplyViolentChordUpgrade(ref s, ref cold, rules, scratch, hook, activeRelicIdx, in args);
+        if (hook == HotHookMask.AfterCardGenerated)
+            UpgradeManipulatedCard(ref s, ref cold, rules, activeRelicIdx, in args);
         if (hook == HotHookMask.AfterCardGenerated && args.ActorSlot == 0 && s.Player.CurrentHp > 0
             && (uint)args.CardIdx < (uint)s.TotalCardCount && args.CardDefId > 0
             && rules.Cards[args.CardDefId].CardId == HotCustomCardId.Sadness
@@ -556,6 +596,13 @@ internal static partial class HotKernelBridge
                 if (block > 0)
                     HotCombatEngine.GainBlock(ref s, ref cold, rules, scratch, 0, block, isCardBlock: false);
             }
+            if (!scratch.NeedsChoice && s.Player.CurrentHp > 0 && s.Player.Block > 0
+                && activeRelicIdx < rules.ActiveRelics.Length
+                && CapturedRules.TryGetValue(rules.RulesSnapshot, out CombatEffects? groundedEffects)
+                && groundedEffects.Powers.GroundedEntry is { } grounded
+                && rules.Relics[rules.ActiveRelics[activeRelicIdx].RelicDefId].Entry == grounded)
+                HotCombatEngine.GainBlockInternal(ref s, ref cold, rules, scratch, 0, s.Player.Block,
+                    isCardBlock: false, cardIdx: -1, cardDefId: 0, isUnpowered: true);
             ApplyScaredStiff(ref s, ref cold, rules, scratch, activeRelicIdx);
         }
         if (hook == HotHookMask.AfterCardExhausted)
@@ -1112,7 +1159,8 @@ internal static partial class HotKernelBridge
         if (!CapturedRules.TryGetValue(rules.RulesSnapshot, out CombatEffects? effects))
             return;
         if (targetSlot >= 3)
-            __result *= EnemyBlockAndHealMultiplier(in s, effects) * EnemyVitalityMultiplier(ref s, targetSlot, effects);
+            __result *= EnemyBlockAndHealMultiplier(in s, effects) * EnemyVitalityMultiplier(ref s, targetSlot, effects)
+                * effects.Powers.EnemyOverflowMultiplier;
         else if (targetSlot == 0)
             __result *= effects.Powers.ProtectionForgeSustain * effects.Powers.MoreTheMerrierBlock * effects.Powers.PlayerFirstAidBlock * (effects.Powers.BackToBasics ? BackToBasicsMultiplier : 1m);
     }

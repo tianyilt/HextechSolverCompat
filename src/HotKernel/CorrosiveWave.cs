@@ -30,13 +30,14 @@ internal static partial class HotKernelBridge
         if (HasEvolution(rules, in card))
             return card.LocalKeywordsMask | HotCardKeywordMask.Exhaust;
         var id = rules.Cards[card.CardDefId].CardId;
-        if (id is HotCustomCardId.CorrosiveWave or HotCustomCardId.SovereignBlade or HotCustomCardId.Hang
+        if (id is HotCustomCardId.CorrosiveWave or HotCustomCardId.SovereignBlade or HotCustomCardId.Hang or HotCustomCardId.Rage
             && CapturedRules.TryGetValue(rules.RulesSnapshot, out CombatEffects? effects)
             && (id switch
             {
                 HotCustomCardId.CorrosiveWave => effects.Powers.CorrosiveWaveUpgrade,
                 HotCustomCardId.SovereignBlade => effects.Powers.MyriadSwordsEntry != null,
                 HotCustomCardId.Hang => effects.Powers.HangUpgrade,
+                HotCustomCardId.Rage => effects.Powers.PersistentRage,
                 _ => false,
             }))
             return card.LocalKeywordsMask | HotCardKeywordMask.Exhaust;
