@@ -33,7 +33,7 @@ internal static partial class HotKernelBridge
         ColorDiscoveryEffect? ColorDiscovery = null, GiantSlayerEffect? PlayerGiantSlayer = null,
         string? PlayerGoldrendEntry = null, int GoldrendPerHit = 0, string? BashUpgradeEntry = null, string? GroundedEntry = null, string? HeldShotEntry = null, int HeldShotBlock = 0,
         PactsEndUpgradeEffect? PactsEndUpgrade = null, ScaredStiffEffect? ScaredStiff = null, LifeFlowEffect? LifeFlow = null,
-        string? PlayerBloodthirstEntry = null, decimal PlayerBloodthirstFraction = 0m, decimal EnemyBloodthirstFraction = 0m,
+        string? PlayerBloodthirstEntry = null, decimal PlayerBloodthirstFraction = 0m, decimal EnemyBloodthirstFraction = 0m, decimal EnemyVampirismFraction = 0m,
         TarotClothEffect? TarotCloth = null, ushort EnemyBufferDefId = 0,
         string? BladeWaltzEntry = null, string? ClawUpgradeEntry = null, MadScientistEffect? MadScientist = null,
         OrbSymbiosisEffect? OrbSymbiosis = null, HappyAccidentEffect? HappyAccident = null, bool EchoFormOpeningPlay = false,
@@ -60,7 +60,7 @@ internal static partial class HotKernelBridge
         int MiserableFateDivisor = 0, PartingShotEffect? PartingShot = null,
         SingularityAIEffect? SingularityAI = null, int RepulsorSlippery = 0, int TungstenRodReduction = 0,
         string? HeavenlyDrillEntry = null, bool EnemyLightEmUp = false, int EnemyAttackCostSlot = -1, int EnemyAttackCostPeriod = 0,
-        decimal SpeedDemonBlockPercent = 0m, decimal DevilsDanceHealPercent = 0m, decimal GoldrendDamageMultiplier = 1m,
+        string? PlayerSpeedDemonEntry = null, decimal SpeedDemonBlockPercent = 0m, decimal DevilsDanceHealPercent = 0m, decimal GoldrendDamageMultiplier = 1m,
         decimal GoliathHpMultiplier = 1m, decimal GoliathSustainMultiplier = 1m, bool Nightmare = false,
         string? MixedFeelingsEntry = null, int MixedFeelingsJoyCount = 0,
         string? ViolentChordEntry = null, int LeafSlimeInterval = 0, bool LeafSlimeConsumed = false, int LeafSlimeSlot = -1,
@@ -76,13 +76,14 @@ internal static partial class HotKernelBridge
         MindOverMatterEffect? PlayerMindOverMatter = null, PlayerSingularityAIEffect? PlayerSingularityAI = null, BlankCheckEffect? BlankCheck = null,
         int TanksShieldBlock = 0, string? PlayerTanksShieldEntry = null, int PlayerTanksShieldBlock = 0,
         int WarmogsThreshold = 0, int WarmogsDraws = 0, int WarmogsSlot = -1, bool MountainSoul = false, bool CorrosiveWaveUpgrade = false, string? VenerateUpgradeEntry = null, string? RallyingCallEntry = null,
-        int NightstalkingDraws = -1, int NightstalkingSlot = -1, GalacticGiftEffect? GalacticGift = null, bool EnemySpinToWin = false, bool EnemyChargeUp = false, HopperEffect? Hopper = null, bool JackpotUpgrade = false,
+        int NightstalkingDraws = -1, int NightstalkingSlot = -1, GalacticGiftEffect? GalacticGift = null, bool EnemySpinToWin = false, bool EnemyChargeUp = false, bool EnemyBadTaste = false, HopperEffect? Hopper = null, bool JackpotUpgrade = false,
         bool Prelude = false, KingForgers? KingForgers = null, decimal ProtectionForgeSustain = 1m, decimal PlayerFirstAidBlock = 1m, decimal PlayerFirstAidHeal = 1m,
+        decimal PlayerGoldenSpatulaBlock = 1m, decimal PlayerGoldenSpatulaHeal = 1m,
         bool EnemyTwilightVeil = false, decimal MoreTheMerrierBlock = 1m, decimal? MoreTheMerrierHeal = null,
         int EnemySwiftThreshold = 0, int EnemySwiftDraws = 0, int EnemySwiftSlot = -1, UnbrokenSongEffect? UnbrokenSong = null,
         bool EnemyVitalitySurge = false, string? MyShiniesEntry = null,
         int EnemyBasicsLimit = 0, int EnemyBasicsPlays = 0, int EnemyBasicsSlot = -1, FeedEffect? Feed = null,
-        int EnemySerpentsFang = 0, bool DefendUpgrade = false, bool StrikeUpgrade = false, StrikeGrowthEffect? StrikeGrowth = null,
+        int EnemySerpentsFang = 0, SacredTreasuresEffect? SacredTreasures = null, WitchcapEffect? Witchcap = null, OvertoneEffect? Overtone = null, bool DefendUpgrade = false, bool StrikeUpgrade = false, StrikeGrowthEffect? StrikeGrowth = null,
         bool TankEngine = false, int TankEngineSlot = -1,
         bool EnemyOwl = false, bool EnemyGlobeHead = false, ushort HextechSoarDefId = 0, ushort HextechGalvanicDefId = 0,
         bool MindToMatter = false, bool EnemyAnthonyBias = false, int PermanentDeckCount = -1, int PermanentDeckSlot = -1,
@@ -212,7 +213,7 @@ internal static partial class HotKernelBridge
             ctx.EnsurePowerDef(ModelDb.Power<EnragePower>());
         if (powers.Hopper is { } hopper)
             AddHopperState(ctx, ref hot, activeRelics, activeRelicDefIds, capture.Modifier!, hopper);
-        if (powers.EnemyChargeUp || powers.CourageTier > 0)
+        if (powers.EnemyChargeUp || powers.EnemyBadTaste || powers.CourageTier > 0)
             _canonicalPowers ??= ModelDb.AllPowers.ToDictionary(power => power.Id.Entry, StringComparer.Ordinal);
         if (powers.EnemyChargeUp)
         {
@@ -433,6 +434,14 @@ internal static partial class HotKernelBridge
         if (powers.ProteinShakeDelayed is { } delayed)
             powers = powers with { ProteinShakeSlot = AddProteinShakeState(ctx, ref hot,
                 activeRelics, activeRelicDefIds, delayed) };
+        if (powers.PlayerSpeedDemonEntry is { } speedDemon)
+        {
+            int index = ctx.Relics.FindIndex(def => def.Entry == speedDemon);
+            if (index < 0)
+                throw Unsupported("Speed Demon definition could not be captured");
+            ctx.Relics[index] = CreateBridgeRelic((ushort)index, speedDemon,
+                HotHookMask.BeforeSideTurnStart | HotHookMask.AfterDamageGiven, true);
+        }
         if (powers.OminousPactEntry is { } pact)
         {
             int index = ctx.Relics.FindIndex(def => def.Entry == pact);
@@ -913,6 +922,8 @@ internal static partial class HotKernelBridge
             return;
 
         PowerEffects powers = effects.Powers;
+        if (hook == HotHookMask.AfterDamageGiven && powers.EnemyVampirismFraction > 0m)
+            ApplyEnemyBloodthirst(ref s, ref cold, rules, scratch, in args, powers.EnemyVampirismFraction);
         if (hook == HotHookMask.AfterDamageGiven && (powers.EnemyShrinkRay || powers.EnemyFirebrand || powers.EnemyOminousPact || powers.EnemyCorrosion))
             ApplyEnemyHitPowers(ref s, ref cold, rules, scratch, in args, powers);
         if (hook == HotHookMask.AfterDamageGiven && powers.EnemyBloodthirstFraction > 0m)
@@ -927,10 +938,18 @@ internal static partial class HotKernelBridge
         {
             if ((effects.Enemy & EnemyEffects.Tormentor) != 0)
                 ApplyTormentor(ref s, ref cold, rules, scratch, in args, powers);
-            if ((powers.EnemyChargeUp || powers.CourageTier > 0) && IsEnemyDebuffReceived(in s, rules, in args))
+            if ((powers.EnemyChargeUp || powers.EnemyBadTaste || powers.CourageTier > 0)
+                && IsEnemyDebuffReceived(in s, rules, in args))
             {
                 if (powers.CourageTier > 0)
                     ApplyEnemyCourage(ref s, ref cold, rules, scratch, args.TargetSlot, powers);
+                if (powers.EnemyBadTaste && !scratch.NeedsChoice
+                    && _canonicalPowers![rules.Powers[args.PowerDefId].Entry] is not HextechNextTurnDamagePower)
+                {
+                    int heal = BadTasteEnemyHex.HealAmountFor(s.Enemies[args.TargetSlot - 3].Vital.MaxHp);
+                    if (heal > 0)
+                        HotCombatEngine.HealCreature(ref s, ref cold, rules, scratch, args.TargetSlot, heal);
+                }
                 if (powers.EnemyChargeUp && !scratch.NeedsChoice)
                     HotCombatEngine.ApplyPowerById(ref s, ref cold, rules, scratch, args.TargetSlot, args.TargetSlot,
                         HotPowerId.VigorPower, 1);

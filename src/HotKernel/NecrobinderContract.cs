@@ -1,4 +1,5 @@
-using System.Security.Cryptography;
+using System.Reflection;
+using System.Runtime.CompilerServices;
 using CombatSolver.HotKernel;
 using MegaCrit.Sts2.Core.Models;
 using MegaCrit.Sts2.Core.Models.Powers;
@@ -48,14 +49,16 @@ internal static partial class HotKernelBridge
                 or "HextechRunesSponsorPack.CosplayRune";
     }
 
+    private static readonly ConditionalWeakTable<Assembly, object> ReviewedSponsorPackAssemblies = new();
+
     private static void ValidateSponsorPackBinary(AbstractModel model)
     {
-        string path = model.GetType().Assembly.Location;
-        if (string.IsNullOrEmpty(path))
-            throw Unsupported("Sponsor Pack assembly path is unavailable");
-        using var assembly = File.OpenRead(path);
-        if (Convert.ToHexString(SHA256.HashData(assembly)) != "029C442807ABCE1A2D04A3FB2D2D6864F30943720C5AC4A39578B82DD0D04973")
-            throw Unsupported("The model requires the reviewed Sponsor Pack binary");
+        ReviewedSponsorPackAssemblies.GetValue(model.GetType().Assembly, assembly =>
+        {
+            Entry.WarnIfUnreviewed(assembly, "HextechRunes Sponsor Pack 0.10.5",
+                "029C442807ABCE1A2D04A3FB2D2D6864F30943720C5AC4A39578B82DD0D04973");
+            return new object();
+        });
     }
 
     private static void ApplyNecrobinderContract(ref CombatHotState s, ref HotColdSidecar? cold,

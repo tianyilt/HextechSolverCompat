@@ -1,3 +1,4 @@
+using CombatSolver;
 using CombatSolver.HotKernel;
 using HarmonyLib;
 using HextechRunes;
@@ -9,6 +10,21 @@ namespace HextechSolverCompat;
 
 internal static partial class HotKernelBridge
 {
+    [ThreadStatic] private static HotExecScratch? _colorDiscoveryScratch;
+    [ThreadStatic] private static ColorDiscoveryEffect? _colorDiscoveryPrompt;
+
+    private static bool HasOpeningColorDiscovery(Player player)
+        => player.PlayerCombatState is { TurnNumber: <= 1 }
+            && player.GetRelic<ColorDiscoveryRune>() is { IsMelted: false, SavedOfferedThisCombat: false } rune
+            && rune.DynamicVars.Cards.IntValue > 0;
+
+    private static string? GetColorDiscoveryPrompt(HotExecScratch scratch, HotChoiceKind kind, PlanChoiceTiming timing)
+        => kind == HotChoiceKind.GeneratedCard && timing == PlanChoiceTiming.PlayerTurnStart
+            && scratch.NeedsChoice && ReferenceEquals(_colorDiscoveryScratch, scratch)
+            && _colorDiscoveryPrompt is { OptionDefIds: { } options } discovery
+            && HotCombatEngine.GetPendingGeneratedChoiceOptions().SequenceEqual(options)
+            ? discovery.Entry : null;
+
     private sealed record ColorDiscoveryEffect(string Entry, CardModel[] Options, string[] OptionEntries,
         ushort[]? OptionDefIds = null);
     private sealed record GiantSlayerEffect(string Entry, int Draw, int HpPerStep, decimal DamagePerStep,
@@ -63,8 +79,14 @@ internal static partial class HotKernelBridge
 
         HotCombatEngine.SetPendingGeneratedChoiceOptions(options);
         if (!HotCombatEngine.RequestChoice(ref s, scratch, HotChoiceKind.GeneratedCard, 0, 1, 1, out HotChoiceSelection choice))
+        {
+            _colorDiscoveryScratch = scratch;
+            _colorDiscoveryPrompt = discovery;
             return;
+        }
 
+        _colorDiscoveryScratch = null;
+        _colorDiscoveryPrompt = null;
         s.RelicStates[relic.StateSlot].Current = 1;
         HotCombatEngine.FlushDeferredPlayerSideTurnStartIfInSetup(ref s, ref cold, rules, scratch);
         if (!options.Contains(choice.CardDefId) || scratch.NeedsChoice || HotCombatEngine.IsOverOrEnding(in s))

@@ -71,6 +71,12 @@ internal static partial class HotKernelBridge
         AddSoulAndEnemyBranchState(ctx, ref hot, activeRelics, activeRelicDefIds);
         AddPowerEffectRules(ctx, ref hot, activeRelics, activeRelicDefIds);
         DefineStrikeGrowth(ctx, ref hot, activeRelics, activeRelicDefIds);
+        if (capture.Effects.Powers.Overtone is { } overtone)
+            DefineOvertone(ctx, overtone);
+        if (capture.Effects.Powers.Witchcap is { } witchcap)
+            DefineWitchcap(ctx, witchcap);
+        if (capture.Effects.Powers.SacredTreasures is { } treasures)
+            DefineSacredTreasures(ctx, treasures);
         capture = _capture!;
         if (capture.Effects.Powers.PartingShot is { Damage: { } arrowDamage } parting)
         {
@@ -135,6 +141,7 @@ internal static partial class HotKernelBridge
         if (capture.Effects.Powers.AeonglassWithers > 0)
             ctx.EnsureCanonicalCardDef(ModelDb.Card<Wither>());
         if ((capture.Effects.Enemy & EnemyEffects.Goldrend) != 0 || capture.Effects.Powers.EnemyBloodthirstFraction > 0m
+            || capture.Effects.Powers.EnemyVampirismFraction > 0m
             || capture.Effects.Powers.EnemyShrinkRay || capture.Effects.Powers.EnemyFirebrand
             || capture.Effects.Powers.EnemyOminousPact || capture.Effects.Powers.EnemyCorrosion)
             enemyHooks |= HotHookMask.AfterDamageGiven;
@@ -142,6 +149,8 @@ internal static partial class HotKernelBridge
             EnsureEnemyStatusCards(ctx);
         if (capture.Effects.Powers.EnemyOverflowMultiplier > 1m)
             enemyHooks |= HotHookMask.ModifyMaxEnergy;
+        if (capture.Effects.Powers.EnemyBadTaste)
+            enemyHooks |= HotHookMask.AfterPowerAmountChanged;
         if (capture.Effects.Powers.EnemyLoopDrawReduction > 0)
             enemyHooks |= HotHookMask.ModifyHandDraw;
         if (enemyHooks != HotHookMask.None)
@@ -281,6 +290,10 @@ internal static partial class HotKernelBridge
     {
         ApplyUniversalScope(ref s, ref cold, rules, scratch, hook, activeRelicIdx, in args);
         ApplyPlayerDualWield(rules, hook, activeRelicIdx, ref args);
+        ApplyOvertone(ref s, rules, hook, activeRelicIdx, in args);
+        ApplyWitchcap(ref s, rules, hook, activeRelicIdx, ref args);
+        ApplySacredTreasures(ref s, rules, hook, activeRelicIdx, ref args);
+        ApplyPlayerSpeedDemon(ref s, ref cold, rules, scratch, hook, activeRelicIdx, in args);
         ApplyPlayerJeweledGauntlet(ref s, rules, hook, activeRelicIdx, ref args);
         if (hook == HotHookMask.AfterCardPlayed)
             ApplyVampireCrawler(ref s, ref cold, rules, scratch, activeRelicIdx, in args);
@@ -1162,7 +1175,7 @@ internal static partial class HotKernelBridge
             __result *= EnemyBlockAndHealMultiplier(in s, effects) * EnemyVitalityMultiplier(ref s, targetSlot, effects)
                 * effects.Powers.EnemyOverflowMultiplier;
         else if (targetSlot == 0)
-            __result *= effects.Powers.ProtectionForgeSustain * effects.Powers.MoreTheMerrierBlock * effects.Powers.PlayerFirstAidBlock * (effects.Powers.BackToBasics ? BackToBasicsMultiplier : 1m);
+            __result *= effects.Powers.ProtectionForgeSustain * effects.Powers.MoreTheMerrierBlock * effects.Powers.PlayerFirstAidBlock * effects.Powers.PlayerGoldenSpatulaBlock * (effects.Powers.BackToBasics ? BackToBasicsMultiplier : 1m);
     }
 
     private static bool ModifyEnemyHeal(ref CombatHotState s, HotRules rules, byte targetSlot, ref int amount, ref int __result)
@@ -1173,7 +1186,7 @@ internal static partial class HotKernelBridge
         {
             if (targetSlot == 0)
             {
-                decimal multiplier = GetNineDragonHealing(in s, effects.Powers.Feed) * effects.Powers.ProtectionForgeSustain * (effects.Powers.MoreTheMerrierHeal ?? 1m) * effects.Powers.PlayerFirstAidHeal * (effects.Powers.BackToBasics ? BackToBasicsMultiplier : 1m);
+                decimal multiplier = GetNineDragonHealing(in s, effects.Powers.Feed) * effects.Powers.ProtectionForgeSustain * (effects.Powers.MoreTheMerrierHeal ?? 1m) * effects.Powers.PlayerFirstAidHeal * effects.Powers.PlayerGoldenSpatulaHeal * (effects.Powers.BackToBasics ? BackToBasicsMultiplier : 1m);
                 amount = (int)Math.Min(int.MaxValue, decimal.Truncate(amount * multiplier));
                 amount = CapGlassCannonHeal(in s, amount, effects.Powers.PlayerGlassCannonHealCap);
             }

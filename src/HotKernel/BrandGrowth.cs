@@ -24,6 +24,8 @@ internal static partial class HotKernelBridge
             postfix: new HarmonyMethod(typeof(HotKernelBridge), nameof(ReportBrandGrowth)),
             transpiler: new HarmonyMethod(typeof(HotKernelBridge), nameof(MaterializeStrikeGrowth)));
         InstallStrikeGrowth();
+        RegisterSacredTreasuresGrowth();
+        RegisterWitchcapGrowth();
         _brandGrowth = GrowthSourceMirrors.Register("HextechSolverCompat.BrandUpgrade",
             () => ModelDb.Card<Brand>(),
             card => card is Brand && card.Owner?.Relics.Any(relic => relic is BrandUpgradeRune && !relic.IsMelted) == true,
@@ -31,14 +33,15 @@ internal static partial class HotKernelBridge
     }
 
     // CombatSolver treats its last growth slot as padding. Retain it in packed branches.
-    private static void SaveBrandGrowth(ref CombatHotState s, out (ushort Brand, byte StrikeLow, byte StrikeHigh) __state)
-        => __state = (s.Growth[BrandGrowthSlot], s.PadCore1, s.PadCore2);
+    private static void SaveBrandGrowth(ref CombatHotState s, out (ushort Brand, byte StrikeLow, byte StrikeHigh, byte Quest) __state)
+        => __state = (s.Growth[BrandGrowthSlot], s.PadCore1, s.PadCore2, s.PadCore3);
 
-    private static void RestoreBrandGrowth(ref CombatHotState s, (ushort Brand, byte StrikeLow, byte StrikeHigh) __state)
+    private static void RestoreBrandGrowth(ref CombatHotState s, (ushort Brand, byte StrikeLow, byte StrikeHigh, byte Quest) __state)
     {
         s.Growth[BrandGrowthSlot] = __state.Brand;
         s.PadCore1 = __state.StrikeLow;
         s.PadCore2 = __state.StrikeHigh;
+        s.PadCore3 = __state.Quest;
     }
 
     private static void AddBrandGrowthCredit(in CombatHotState s, in HotSearchPolicy policy, ref int credit, ref int count)
@@ -48,6 +51,16 @@ internal static partial class HotKernelBridge
 
         int strikes = GetStrikeGrowth(in s);
         count += strikes;
+        if ((s.PadCore3 & SacredTreasuresGrowthBit) != 0)
+        {
+            count++;
+            credit += policy.EffectiveGrowthBudgets.Get(_sacredTreasuresGrowth);
+        }
+        if ((s.PadCore3 & WitchcapGrowthBit) != 0)
+        {
+            count++;
+            credit += policy.EffectiveGrowthBudgets.Get(_witchcapGrowth);
+        }
         credit += policy.EffectiveGrowthBudgets.Get(_strikeGrowth) * strikes;
 
         int budget = policy.EffectiveGrowthBudgets.Get(_brandGrowth);

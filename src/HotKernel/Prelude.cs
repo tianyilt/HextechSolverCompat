@@ -31,7 +31,7 @@ internal static partial class HotKernelBridge
     }
 
     private static void RequirePreludeSetup(Player player, ref bool __result)
-        => __result |= HasOpeningPrelude(player);
+        => __result |= HasOpeningPrelude(player) || HasOpeningColorDiscovery(player);
 
     private static bool ReplacePreludeDraw(ref CombatHotState s, ref HotColdSidecar? cold,
         HotRules rules, HotExecScratch scratch, int drawCount, bool fromHandDraw,
@@ -123,11 +123,20 @@ internal static partial class HotKernelBridge
         }
 
         LocalBuilder count = generator.DeclareLocal(typeof(int));
+        LocalBuilder discovery = generator.DeclareLocal(typeof(string));
         Label stock = generator.DefineLabel();
+        Label prelude = generator.DefineLabel();
         code[0].labels.Add(stock);
         return new CodeInstruction[]
         {
             new(OpCodes.Ldarg_S, (byte)4), new(OpCodes.Ldarg_S, (byte)6), new(OpCodes.Ldarg_S, (byte)8),
+            new(OpCodes.Call, AccessTools.DeclaredMethod(typeof(HotKernelBridge), nameof(GetColorDiscoveryPrompt))),
+            new(OpCodes.Stloc, discovery), new(OpCodes.Ldloc, discovery), new(OpCodes.Brfalse, prelude),
+            new(OpCodes.Ldloc, discovery), new(OpCodes.Ldc_I4, (int)PlanChoiceEffect.GenerateToHand),
+            new(OpCodes.Ldc_I4_1), new(OpCodes.Ldc_I4_0), new(OpCodes.Ldc_I4_0), new(OpCodes.Ldc_I4_0),
+            new(OpCodes.Ldc_I4_0), new(OpCodes.Ldc_I4_0), new(OpCodes.Newobj, constructor), new(OpCodes.Ret),
+            new CodeInstruction(OpCodes.Ldarg_S, (byte)4).WithLabels(prelude),
+            new(OpCodes.Ldarg_S, (byte)6), new(OpCodes.Ldarg_S, (byte)8),
             new(OpCodes.Call, AccessTools.DeclaredMethod(typeof(HotKernelBridge), nameof(GetPreludePromptCount))),
             new(OpCodes.Stloc, count), new(OpCodes.Ldloc, count), new(OpCodes.Brfalse, stock),
             new(OpCodes.Ldstr, "PRELUDE_RUNE"), new(OpCodes.Ldc_I4, (int)PlanChoiceEffect.MoveToHand),

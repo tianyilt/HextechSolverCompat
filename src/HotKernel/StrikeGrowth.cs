@@ -130,7 +130,14 @@ internal static partial class HotKernelBridge
     private static GrowthValues ReportStrikeGrowth(GrowthValues rewards, in CombatHotState state, in HotSearchPolicy policy)
     {
         int count = GetStrikeGrowth(in state);
-        return count > 0 && !policy.IgnoreLongTermRewards
-            ? rewards.With(_strikeGrowth, count) : rewards;
+        if (policy.IgnoreLongTermRewards)
+            return rewards;
+        if (count > 0)
+            rewards = rewards.With(_strikeGrowth, count);
+        if ((state.PadCore3 & SacredTreasuresGrowthBit) != 0)
+            rewards = rewards.With(_sacredTreasuresGrowth, 1);
+        if ((state.PadCore3 & WitchcapGrowthBit) != 0)
+            rewards = rewards.With(_witchcapGrowth, 1);
+        return rewards;
     }
 }
