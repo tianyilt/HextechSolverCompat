@@ -82,6 +82,8 @@ internal static partial class HotKernelBridge
             DefineEarthAwakens(ctx, earth);
         if (capture.Effects.Powers.Overtone is { } overtone)
             DefineOvertone(ctx, overtone);
+        if (capture.Effects.Powers.IcathiasFall is { } icathia)
+            DefineIcathiasFall(ctx, icathia);
         if (capture.Effects.Powers.Witchcap is { } witchcap)
             DefineWitchcap(ctx, witchcap);
         if (capture.Effects.Powers.SacredTreasures is { } treasures)
@@ -299,13 +301,23 @@ internal static partial class HotKernelBridge
     {
         ApplyUniversalScope(ref s, ref cold, rules, scratch, hook, activeRelicIdx, in args);
         ApplyPlayerDualWield(rules, hook, activeRelicIdx, ref args);
+        if (hook == HotHookMask.BeforeTurnEnd && args.Side == HotCombatSide.Player
+            && s.Player.CurrentHp > 0 && !scratch.NeedsChoice && activeRelicIdx < rules.ActiveRelics.Length
+            && CapturedRules.TryGetValue(rules.RulesSnapshot, out CombatEffects? doubleExistenceEffects)
+            && doubleExistenceEffects.Powers.DoubleExistenceEntry is { } doubleExistence
+            && rules.Relics[rules.ActiveRelics[activeRelicIdx].RelicDefId].Entry == doubleExistence)
+            HotCombatEngine.ApplyPowerById(ref s, ref cold, rules, scratch, 0, 0, HotPowerId.EchoFormPower, 1);
         if (hook == HotHookMask.ModifyCardPlayResultLocation)
             ApplyBlueCandleResultPile(rules, activeRelicIdx, ref args);
+        if (hook == HotHookMask.AfterCardPlayed)
+            ApplySomethingFromNothing(ref s, ref cold, rules, scratch, activeRelicIdx, in args);
         if (hook == HotHookMask.AfterCardPlayed)
             ApplyDevilsDanceAttack(ref s, ref cold, rules, scratch, activeRelicIdx, in args);
         if (hook == HotHookMask.AfterCardDrawn)
             ApplyEarthAwakensDraw(ref s, ref cold, rules, scratch, activeRelicIdx);
         ApplyOvertone(ref s, rules, hook, activeRelicIdx, in args);
+        if (hook == HotHookMask.AfterDamageReceived)
+            ApplyIcathiasFall(ref s, ref cold, rules, scratch, activeRelicIdx, in args);
         ApplyWitchcap(ref s, rules, hook, activeRelicIdx, ref args);
         ApplySacredTreasures(ref s, rules, hook, activeRelicIdx, ref args);
         ApplyPlayerSpeedDemon(ref s, ref cold, rules, scratch, hook, activeRelicIdx, in args);
@@ -318,7 +330,10 @@ internal static partial class HotKernelBridge
             DischargeMyriadSwords(ref s, ref cold, rules, scratch, activeRelicIdx);
         }
         if (hook == HotHookMask.ModifyCardPlayCount)
+        {
+            ApplyThoughtOverwrite(in s, rules, activeRelicIdx, ref args);
             ApplyTriPrismReplay(ref s, rules, activeRelicIdx, ref args);
+        }
         if (hook == HotHookMask.ModifyDamageAdditive)
             ApplyPactsEndDamageBonus(in s, rules, activeRelicIdx, ref args);
         if (hook == HotHookMask.BeforeHandDraw && args.ActorSlot == 0)
@@ -328,7 +343,10 @@ internal static partial class HotKernelBridge
         if (hook == HotHookMask.ModifyHandDraw)
             ApplyGiantSlayerDraw(rules, activeRelicIdx, ref args);
         if (hook == HotHookMask.AfterDamageGiven)
+        {
+            ApplyGiantSerpentsFang(ref s, ref cold, rules, scratch, activeRelicIdx, in args);
             ApplyPlayerBloodthirst(ref s, ref cold, rules, scratch, activeRelicIdx, in args);
+        }
         ApplyGrowingStronger(ref s, ref cold, rules, scratch, hook, activeRelicIdx, in args);
         if (hook == HotHookMask.AfterCardPlayed && args.ActorSlot == 0 && s.Player.CurrentHp > 0 && !scratch.NeedsChoice
             && args.CardDefId > 0 && args.CardDefId < rules.Cards.Length && rules.Cards[args.CardDefId].CardId == HotCustomCardId.Brand

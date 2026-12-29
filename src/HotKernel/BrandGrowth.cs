@@ -26,6 +26,7 @@ internal static partial class HotKernelBridge
         InstallStrikeGrowth();
         RegisterSacredTreasuresGrowth();
         RegisterWitchcapGrowth();
+        RegisterIcathiasFallGrowth();
         RegisterSolidTimeGrowth();
         _brandGrowth = GrowthSourceMirrors.Register("HextechSolverCompat.BrandUpgrade",
             () => ModelDb.Card<Brand>(),
@@ -64,6 +65,11 @@ internal static partial class HotKernelBridge
         {
             count++;
             credit += policy.EffectiveGrowthBudgets.Get(_witchcapGrowth);
+        }
+        if ((s.PadCore3 & IcathiasFallGrowthBit) != 0)
+        {
+            count++;
+            credit += policy.EffectiveGrowthBudgets.Get(_icathiasFallGrowth);
         }
         credit += policy.EffectiveGrowthBudgets.Get(_strikeGrowth) * strikes;
 

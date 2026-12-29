@@ -5,14 +5,24 @@ namespace HextechSolverCompat;
 
 internal static partial class HotKernelBridge
 {
-    private static bool ApplyUpgradedHangPower(ref CombatHotState s, ref HotColdSidecar? cold,
+    private static bool ApplyUpgradedCardPower(ref CombatHotState s, ref HotColdSidecar? cold,
         HotRules rules, HotExecScratch scratch, byte ownerSlot, byte applierSlot, HotPowerId powerId,
         bool isCardSource, ref int __result)
     {
-        // The Workshop solver applies HangPower only from Hang's card effect.
-        if (powerId != HotPowerId.HangPower || applierSlot != 0 || !isCardSource
-            || !CapturedRules.TryGetValue(rules.RulesSnapshot, out CombatEffects? effects)
-            || effects.Powers.HangUpgradeDefId == 0)
+        if (applierSlot != 0 || !isCardSource || powerId is not (HotPowerId.NoDrawPower or HotPowerId.HangPower)
+            || !CapturedRules.TryGetValue(rules.RulesSnapshot, out CombatEffects? effects))
+            return true;
+
+        // Bullet Time is the hot kernel's only self-applied No Draw with a card source.
+        if (powerId == HotPowerId.NoDrawPower)
+        {
+            if (ownerSlot != 0 || !effects.Powers.BulletTimeUpgrade)
+                return true;
+            __result = 0;
+            return false;
+        }
+
+        if (effects.Powers.HangUpgradeDefId == 0)
             return true;
 
         ushort defId = effects.Powers.HangUpgradeDefId;

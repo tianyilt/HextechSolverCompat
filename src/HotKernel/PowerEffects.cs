@@ -10,7 +10,7 @@ namespace HextechSolverCompat;
 
 internal static partial class HotKernelBridge
 {
-    private sealed record PowerEffects(bool EnemyApotheosis = false, bool BigKnife = false, bool EnemyClownCollege = false, int EnemySolidTimeAmount = 0, string? PlayerSolidTimeEntry = null, GrowingStrongerEffect? GrowingStronger = null, bool WhirlwindUpgrade = false, int ChomperDazed = 0,
+    private sealed record PowerEffects(bool EnemyApotheosis = false, bool BigKnife = false, bool EnemyClownCollege = false, int EnemySolidTimeAmount = 0, string? PlayerSolidTimeEntry = null, GrowingStrongerEffect? GrowingStronger = null, bool WhirlwindUpgrade = false, bool BulletTimeUpgrade = false, int ChomperDazed = 0,
         HashSet<(ushort Monster, short Node)>? ChomperMoves = null,
         HashSet<(ushort Monster, short Node)>? PunchConstructMoves = null, HashSet<(ushort Monster, short Node)>? MechaKnightMoves = null, string? HittingStrideEntry = null, bool EnemyRecycleBin = false, decimal DeadeyeAimBonus = 0m, decimal DawnRegenPercent = 0m, int CourageTier = 0, decimal? EntomancerHpMultiplier = null, HashSet<(ushort Monster, short Node)>? UnityAttackMoves = null,
         KingdomArmyEffect? KingdomArmy = null, KingdomArmyEffect? SendThemIn = null, UniversalScopeEffect? UniversalScope = null, bool EnemyFeyMagic = false, int FeyMagicSlot = -1, string? PlayerDualWieldEntry = null, string? InfernalConduitEntry = null, string? BurnEntry = null, int BurnStacks = 0, int GoldPerDamage = 0,
@@ -77,14 +77,14 @@ internal static partial class HotKernelBridge
         MindOverMatterEffect? PlayerMindOverMatter = null, PlayerSingularityAIEffect? PlayerSingularityAI = null, BlankCheckEffect? BlankCheck = null,
         int TanksShieldBlock = 0, string? PlayerTanksShieldEntry = null, int PlayerTanksShieldBlock = 0,
         int WarmogsThreshold = 0, int WarmogsDraws = 0, int WarmogsSlot = -1, bool MountainSoul = false, bool CorrosiveWaveUpgrade = false, string? VenerateUpgradeEntry = null, string? RallyingCallEntry = null,
-        int NightstalkingDraws = -1, int NightstalkingSlot = -1, GalacticGiftEffect? GalacticGift = null, bool EnemySpinToWin = false, bool EnemyChargeUp = false, bool EnemyBadTaste = false, HopperEffect? Hopper = null, bool JackpotUpgrade = false,
+        int NightstalkingDraws = -1, int NightstalkingSlot = -1, GalacticGiftEffect? GalacticGift = null, bool EnemySpinToWin = false, bool EnemyChargeUp = false, bool EnemyBadTaste = false, bool EnemyDeathWarrant = false, HopperEffect? Hopper = null, bool JackpotUpgrade = false,
         bool Prelude = false, KingForgers? KingForgers = null, decimal ProtectionForgeSustain = 1m, decimal PlayerFirstAidBlock = 1m, decimal PlayerFirstAidHeal = 1m,
         decimal PlayerGoldenSpatulaBlock = 1m, decimal PlayerGoldenSpatulaHeal = 1m,
         bool EnemyTwilightVeil = false, decimal MoreTheMerrierBlock = 1m, decimal? MoreTheMerrierHeal = null,
         int EnemySwiftThreshold = 0, int EnemySwiftDraws = 0, int EnemySwiftSlot = -1, UnbrokenSongEffect? UnbrokenSong = null,
         bool EnemyVitalitySurge = false, string? MyShiniesEntry = null,
         int EnemyBasicsLimit = 0, int EnemyBasicsPlays = 0, int EnemyBasicsSlot = -1, FeedEffect? Feed = null,
-        int EnemySerpentsFang = 0, SacredTreasuresEffect? SacredTreasures = null, WitchcapEffect? Witchcap = null, OvertoneEffect? Overtone = null, EarthAwakensEffect? EarthAwakens = null, string? PlayerEndlessRotationEntry = null, bool DefendUpgrade = false, bool StrikeUpgrade = false, StrikeGrowthEffect? StrikeGrowth = null,
+        int EnemySerpentsFang = 0, GiantSerpentsFangEffect? GiantSerpentsFang = null, string? DoubleExistenceEntry = null, ThoughtOverwriteEffect? ThoughtOverwrite = null, SomethingFromNothingEffect? SomethingFromNothing = null, SacredTreasuresEffect? SacredTreasures = null, WitchcapEffect? Witchcap = null, IcathiasFallEffect? IcathiasFall = null, OvertoneEffect? Overtone = null, EarthAwakensEffect? EarthAwakens = null, string? PlayerEndlessRotationEntry = null, bool DefendUpgrade = false, bool StrikeUpgrade = false, StrikeGrowthEffect? StrikeGrowth = null,
         bool TankEngine = false, int TankEngineSlot = -1,
         bool EnemyOwl = false, bool EnemyGlobeHead = false, ushort HextechSoarDefId = 0, ushort HextechGalvanicDefId = 0,
         bool MindToMatter = false, bool EnemyAnthonyBias = false, int PermanentDeckCount = -1, int PermanentDeckSlot = -1,
@@ -216,7 +216,7 @@ internal static partial class HotKernelBridge
             ctx.EnsurePowerDef(ModelDb.Power<EnragePower>());
         if (powers.Hopper is { } hopper)
             AddHopperState(ctx, ref hot, activeRelics, activeRelicDefIds, capture.Modifier!, hopper);
-        if (powers.EnemyChargeUp || powers.EnemyBadTaste || powers.CourageTier > 0)
+        if (powers.EnemyChargeUp || powers.EnemyBadTaste || powers.EnemyDeathWarrant || powers.CourageTier > 0)
             _canonicalPowers ??= ModelDb.AllPowers.ToDictionary(power => power.Id.Entry, StringComparer.Ordinal);
         if (powers.EnemyChargeUp)
         {
@@ -622,6 +622,25 @@ internal static partial class HotKernelBridge
             activeRelics.Add(new HotActiveRelic(id, byte.MaxValue));
             activeRelicDefIds.Add(id);
             powers = powers with { EnemyBufferDefId = ctx.EnsurePowerDef(ModelDb.Power<BufferPower>()) };
+        }
+        if (powers.SomethingFromNothing is { } something)
+            DefineSomethingFromNothing(ctx, something);
+        if (powers.ThoughtOverwrite is { } overwrite)
+            DefineThoughtOverwrite(ctx, overwrite);
+        if (powers.DoubleExistenceEntry is { } doubleExistence)
+        {
+            int index = ctx.Relics.FindIndex(def => def.Entry == doubleExistence);
+            if (index < 0)
+                throw Unsupported("Double Existence definition could not be captured");
+            ctx.EnsurePowerDef(ModelDb.Power<EchoFormPower>());
+            ctx.Relics[index] = CreateBridgeRelic((ushort)index, doubleExistence, HotHookMask.BeforeTurnEnd, false);
+        }
+        if (powers.GiantSerpentsFang is { } fang)
+        {
+            int index = ctx.Relics.FindIndex(def => def.Entry == fang.Entry);
+            if (index < 0)
+                throw Unsupported("Giant Serpent's Fang definition could not be captured");
+            ctx.Relics[index] = CreateBridgeRelic((ushort)index, fang.Entry, HotHookMask.AfterDamageGiven, false);
         }
         if (powers.PlayerBloodthirstEntry is { } bloodthirst)
         {

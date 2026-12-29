@@ -1,6 +1,6 @@
 # HextechRunes × CombatSolver Compatibility
 
-## 0.2.243 Windows preview
+## 0.2.250 Windows preview
 
 Install **HextechSolverCompat** in the game's `mods/HextechSolverCompat` folder. Use Steam Workshop for [CombatSolver 1.1.1](https://steamcommunity.com/sharedfiles/filedetails/?id=3790899961), [HextechRunes 0.11.0](https://steamcommunity.com/sharedfiles/filedetails/?id=3747501308), and [RitsuLib 0.6.27](https://steamcommunity.com/sharedfiles/filedetails/?id=3747602295). This preview requires the reviewed Slay the Spire 2 **0.115.0 Windows** binary. The Workshop versions listed here are the reviewed builds. Other dependency builds log a warning and proceed to patch installation. A patch installation failure disables the bridge and rolls back its patches.
 
@@ -61,6 +61,20 @@ In 0.2.45, Corpse Explosion applies Poison equal to a defeated enemy's max HP to
 In 0.2.46, Vigor Forger grants Vigor during simulated player-turn setup, including the opening turn. Previously, a fight with this forger fell back to native setup and left Gambling Chip's choice outside the solver. Live verification of the choice is pending.
 
 In 0.2.148, Fey Magic resolves before Omni Dragon Soul at player-side turn start. On Decimillipede turn three, the solver placed Vulnerable before Shrink and No Draw, while live combat placed it after both. The Release build and Steam main-menu startup passed. Live continuation reuse verification is pending.
+
+In 0.2.250, Something From Nothing draws cards after each Ethereal card play, including replays.
+
+In 0.2.249, Thought Overwrite replays Ethereal cards using the live rune value and imports the deck keywords already applied by HextechRunes.
+
+In 0.2.248, enemy Death Warrant adds 10% damage per distinct active debuff type on the attacker.
+
+In 0.2.247, Icathia's Fall imports saved block progress, awards one configurable Growth reward on quest completion, and reflects blocked damage on later powered attacks.
+
+In 0.2.246, Upgrade: Bullet Time prevents the card from giving its owner No Draw.
+
+In 0.2.245, Double Existence grants one Echo Form stack before the player turn ends.
+
+In 0.2.244, Giant Serpent's Fang removes half of an enemy's remaining Block after qualifying player damage and dispatches Block Break when it removes the last point.
 
 In 0.2.243, Solid Time appears in Growth. Each distinct deck Power stored by the planned route earns one reward at the configured HP allowance.
 
