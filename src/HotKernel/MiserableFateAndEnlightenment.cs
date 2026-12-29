@@ -83,11 +83,14 @@ internal static partial class HotKernelBridge
             HotPowerId.HardenedShellPower, shell);
     }
 
-    private static void ApplyEnemyEnergyCostModifiers(in CombatHotState s, in HotCard card, HotRules rules, ref int __result)
+    private static void ApplyEnemyEnergyCostModifiers(in CombatHotState s, in HotCard card, HotRules rules, bool isInPlayablePile, ref int __result)
     {
         if (card.BaseEnergyCost < 0 || (card.Flags & HotCardFlags.CostsX) != 0
             || !CapturedRules.TryGetValue(rules.RulesSnapshot, out CombatEffects? effects))
             return;
+
+        if (effects.Powers.HunterContractEntry != null && rules.Cards[card.CardDefId].CardId == HotCustomCardId.Snakebite)
+            __result = Math.Max(0, __result - 1);
 
         if (__result > 0 && effects.Powers.EnemyAttackCostSlot >= 0
             && rules.Cards[card.CardDefId].Type == MegaCrit.Sts2.Core.Entities.Cards.CardType.Attack
@@ -104,6 +107,8 @@ internal static partial class HotKernelBridge
             __result = 0;
         if (IsBlankCheckCard(rules, card.CardDefId, effects.Powers.BlankCheck)
             || HasAvailableTriPrism(in s, rules, card.CardDefId, effects.Powers.TriPrism))
+            __result = 0;
+        if (isInPlayablePile && effects.Powers.PlayerBlueCandleEntry != null && IsBlueCandleCard(rules, card.CardDefId))
             __result = 0;
         if (__result == 0 && (effects.Enemy & EnemyEffects.Enlightenment) != 0)
             __result = 1;

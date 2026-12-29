@@ -15,25 +15,43 @@ internal static partial class HotKernelBridge
 
     private static readonly FieldInfo KingdomArmyOrdinal =
         AccessTools.DeclaredField(typeof(KingdomArmyRune), "_generatedMinionsThisCombat");
+    private static readonly AccessTools.FieldRef<SendThemInRune, int> SendThemInOrdinal =
+        AccessTools.FieldRefAccess<SendThemInRune, int>("_generatedMinionsThisCombat");
     [ThreadStatic] private static HashSet<byte>? _generatingKingdomArmy;
+
+    private static KingdomArmyEffect? CaptureSendThemIn(Player owner)
+        => HextechPlayerContextHelper.IsRegentPlayer(owner)
+            && owner.GetRelic<SendThemInRune>() is { IsMelted: false } rune
+            ? CaptureMinionGeneration(owner, rune.Id.Entry)
+            : null;
 
     private static KingdomArmyEffect? CaptureKingdomArmy(Player owner)
     {
         if (owner.GetRelic<KingdomArmyRune>() is not { IsMelted: false } rune)
             return null;
 
+        return CaptureMinionGeneration(owner, rune.Id.Entry);
+    }
+
+    private static KingdomArmyEffect CaptureMinionGeneration(Player owner, string entry)
+    {
         var run = (RunState)owner.RunState;
-        return new(rune.Id.Entry, HextechStableRandom.PlayerKey(owner),
+        return new(entry, HextechStableRandom.PlayerKey(owner),
             [run.Rng.StringSeed, "|act:", run.CurrentActIndex.ToString(), "|floor:", run.TotalFloor.ToString()]);
     }
 
     private static void DefineKingdomArmy(HotRootBuilder.BuilderContext ctx, KingdomArmyEffect army)
     {
+        DefineMinionGeneration(ctx, army, HotHookMask.None);
+        ctx.EnsureCanonicalCardDef(ModelDb.Card<SovereignBlade>());
+    }
+
+    private static void DefineMinionGeneration(HotRootBuilder.BuilderContext ctx, KingdomArmyEffect army, HotHookMask hook)
+    {
         int index = ctx.Relics.FindIndex(def => def.Entry == army.Entry);
         if (index < 0)
-            throw Unsupported("Kingdom Army definition could not be captured");
-        ctx.Relics[index] = CreateBridgeRelic((ushort)index, army.Entry, HotHookMask.None, true);
-        ctx.EnsureCanonicalCardDef(ModelDb.Card<SovereignBlade>());
+            throw Unsupported($"Minion-generation relic {army.Entry} could not be captured");
+        ctx.Relics[index] = CreateBridgeRelic((ushort)index, army.Entry, hook, true);
         ctx.EnsureCanonicalCardDef(ModelDb.Card<MinionStrike>());
         ctx.EnsureCanonicalCardDef(ModelDb.Card<MinionDiveBomb>());
         ctx.EnsureCanonicalCardDef(ModelDb.Card<MinionSacrifice>());
@@ -59,23 +77,42 @@ internal static partial class HotKernelBridge
                 continue;
             try
             {
-                int ordinal = s.RelicStates[relic.StateSlot].Current++;
-                int roll = HextechStableRandom.IndexFromRawParts(3,
-                    [.. army.HashPrefix, "|kingdom-army|", army.PlayerKey, "|round|", s.RoundNumber.ToString(),
-                        "|ordinal|", ordinal.ToString()]);
-                var id = roll switch
-                {
-                    0 => HotCustomCardId.MinionStrike,
-                    1 => HotCustomCardId.MinionDiveBomb,
-                    _ => HotCustomCardId.MinionSacrifice,
-                };
-                HotCombatEngine.AddGeneratedFixedCard(ref s, ref cold, rules, scratch, rules.GetCardDefId(id),
-                    HotPileKind.Hand, dstOffset: -1, createdByPlayer: true);
+                GenerateStableMinion(ref s, ref cold, rules, scratch, relic.StateSlot, army, "|kingdom-army|");
             }
             finally
             {
                 generating.Remove(relic.StateSlot);
             }
         }
+    }
+
+    private static void ApplySendThemIn(ref CombatHotState s, ref HotColdSidecar? cold,
+        HotRules rules, HotExecScratch scratch, byte activeRelicIdx)
+    {
+        if (scratch.NeedsChoice || s.Player.CurrentHp <= 0 || activeRelicIdx >= rules.ActiveRelics.Length
+            || !CapturedRules.TryGetValue(rules.RulesSnapshot, out CombatEffects? effects)
+            || effects.Powers.SendThemIn is not { } send)
+            return;
+
+        HotActiveRelic relic = rules.ActiveRelics[activeRelicIdx];
+        if (relic.StateSlot < s.RelicStateCount && rules.Relics[relic.RelicDefId].Entry == send.Entry)
+            GenerateStableMinion(ref s, ref cold, rules, scratch, relic.StateSlot, send, "|send-them-in|");
+    }
+
+    private static void GenerateStableMinion(ref CombatHotState s, ref HotColdSidecar? cold,
+        HotRules rules, HotExecScratch scratch, byte stateSlot, KingdomArmyEffect effect, string source)
+    {
+        int ordinal = s.RelicStates[stateSlot].Current++;
+        int roll = HextechStableRandom.IndexFromRawParts(3,
+            [.. effect.HashPrefix, source, effect.PlayerKey, "|round|", s.RoundNumber.ToString(),
+                "|ordinal|", ordinal.ToString()]);
+        var id = roll switch
+        {
+            0 => HotCustomCardId.MinionStrike,
+            1 => HotCustomCardId.MinionDiveBomb,
+            _ => HotCustomCardId.MinionSacrifice,
+        };
+        HotCombatEngine.AddGeneratedFixedCard(ref s, ref cold, rules, scratch, rules.GetCardDefId(id),
+            HotPileKind.Hand, dstOffset: -1, createdByPlayer: true);
     }
 }

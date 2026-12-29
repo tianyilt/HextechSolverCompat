@@ -138,6 +138,8 @@ internal static partial class HotKernelBridge
             rewards = rewards.With(_sacredTreasuresGrowth, 1);
         if ((state.PadCore3 & WitchcapGrowthBit) != 0)
             rewards = rewards.With(_witchcapGrowth, 1);
+        if (state.Fool.Pad1 > 0)
+            rewards = rewards.With(_solidTimeGrowth, state.Fool.Pad1);
         return rewards;
     }
 }

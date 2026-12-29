@@ -62,8 +62,11 @@ internal static partial class HotKernelBridge
             && (HotCombatEngine.FindCardIndexByUid(in s, HotPileKind.Hand, card.CardUid) >= 0
                 || HotCombatEngine.FindCardIndexByUid(in s, HotPileKind.Play, card.CardUid) >= 0);
 
-    private static void ApplyBigKnifeStarCost(in CombatHotState s, in HotCard card, HotRules rules, ref int __result)
+    private static void ApplyBigKnifeStarCost(in CombatHotState s, in HotCard card, HotRules rules, bool isInPlayablePile, ref int __result)
     {
+        if (isInPlayablePile && (card.Flags & HotCardFlags.HasStarCostX) == 0
+            && IsBlueCandleCard(rules, card.CardDefId) && IsPlayerBlueCandleActive(rules))
+            __result = 0;
         if (CapturedRules.TryGetValue(rules.RulesSnapshot, out CombatEffects? prismEffects)
             && (IsBlankCheckCard(rules, card.CardDefId, prismEffects.Powers.BlankCheck)
                 || HasAvailableTriPrism(in s, rules, card.CardDefId, prismEffects.Powers.TriPrism)))

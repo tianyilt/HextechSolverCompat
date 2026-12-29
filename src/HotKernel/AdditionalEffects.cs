@@ -71,6 +71,15 @@ internal static partial class HotKernelBridge
         AddSoulAndEnemyBranchState(ctx, ref hot, activeRelics, activeRelicDefIds);
         AddPowerEffectRules(ctx, ref hot, activeRelics, activeRelicDefIds);
         DefineStrikeGrowth(ctx, ref hot, activeRelics, activeRelicDefIds);
+        DefineSolidTimeGrowth(ctx, ref hot);
+        if (capture.Effects.Powers.PlayerBlueCandleEntry is { } blueCandle)
+            DefinePlayerBlueCandleMedkit(ctx, blueCandle);
+        if (capture.Effects.Powers.PlayerEndlessRotationEntry is { } rotation)
+            DefinePlayerEndlessRotation(ctx, rotation);
+        if (capture.Effects.Powers.PlayerDevilsDance is { } dance)
+            DefineDevilsDance(ctx, dance);
+        if (capture.Effects.Powers.EarthAwakens is { } earth)
+            DefineEarthAwakens(ctx, earth);
         if (capture.Effects.Powers.Overtone is { } overtone)
             DefineOvertone(ctx, overtone);
         if (capture.Effects.Powers.Witchcap is { } witchcap)
@@ -290,6 +299,12 @@ internal static partial class HotKernelBridge
     {
         ApplyUniversalScope(ref s, ref cold, rules, scratch, hook, activeRelicIdx, in args);
         ApplyPlayerDualWield(rules, hook, activeRelicIdx, ref args);
+        if (hook == HotHookMask.ModifyCardPlayResultLocation)
+            ApplyBlueCandleResultPile(rules, activeRelicIdx, ref args);
+        if (hook == HotHookMask.AfterCardPlayed)
+            ApplyDevilsDanceAttack(ref s, ref cold, rules, scratch, activeRelicIdx, in args);
+        if (hook == HotHookMask.AfterCardDrawn)
+            ApplyEarthAwakensDraw(ref s, ref cold, rules, scratch, activeRelicIdx);
         ApplyOvertone(ref s, rules, hook, activeRelicIdx, in args);
         ApplyWitchcap(ref s, rules, hook, activeRelicIdx, ref args);
         ApplySacredTreasures(ref s, rules, hook, activeRelicIdx, ref args);
@@ -298,11 +313,16 @@ internal static partial class HotKernelBridge
         if (hook == HotHookMask.AfterCardPlayed)
             ApplyVampireCrawler(ref s, ref cold, rules, scratch, activeRelicIdx, in args);
         if (hook == HotHookMask.AfterShuffle && args.ActorSlot == 0)
+        {
+            ApplyPlayerEndlessRotation(ref s, ref cold, rules, activeRelicIdx);
             DischargeMyriadSwords(ref s, ref cold, rules, scratch, activeRelicIdx);
+        }
         if (hook == HotHookMask.ModifyCardPlayCount)
             ApplyTriPrismReplay(ref s, rules, activeRelicIdx, ref args);
         if (hook == HotHookMask.ModifyDamageAdditive)
             ApplyPactsEndDamageBonus(in s, rules, activeRelicIdx, ref args);
+        if (hook == HotHookMask.BeforeHandDraw && args.ActorSlot == 0)
+            ApplySendThemIn(ref s, ref cold, rules, scratch, activeRelicIdx);
         if (hook == HotHookMask.BeforeHandDraw)
             ApplyColorDiscovery(ref s, ref cold, rules, scratch, activeRelicIdx, in args);
         if (hook == HotHookMask.ModifyHandDraw)
@@ -351,9 +371,13 @@ internal static partial class HotKernelBridge
         if (hook == HotHookMask.AfterCardPlayed)
             ApplyArcanePunch(ref s, rules, activeRelicIdx, in args);
         ApplyAutomatonContract(ref s, ref cold, rules, scratch, hook, activeRelicIdx, in args);
+        if (hook == HotHookMask.AfterCardPlayed)
+            ApplyHunterContract(ref s, ref cold, rules, scratch, activeRelicIdx, in args);
         ApplyNecrobinderContract(ref s, ref cold, rules, scratch, hook, activeRelicIdx, in args);
         ApplyOminousPact(ref s, ref cold, rules, scratch, hook, activeRelicIdx, in args);
         TrackStrikeGrowth(ref s, rules, hook, activeRelicIdx, in args);
+        if (hook == HotHookMask.AfterCardPlayed)
+            TrackSolidTimeGrowth(ref s, rules, activeRelicIdx, in args);
         if (hook == HotHookMask.AfterSideTurnStart && args.Side == HotCombatSide.Player && args.ActorSlot == 0
             && activeRelicIdx < rules.ActiveRelics.Length && s.Player.CurrentHp > 0 && s.RoundNumber > 0 && !scratch.NeedsChoice
             && CapturedRules.TryGetValue(rules.RulesSnapshot, out CombatEffects? strideEffects)

@@ -10,10 +10,10 @@ namespace HextechSolverCompat;
 
 internal static partial class HotKernelBridge
 {
-    private sealed record PowerEffects(bool EnemyApotheosis = false, bool BigKnife = false, bool EnemyClownCollege = false, int EnemySolidTimeAmount = 0, GrowingStrongerEffect? GrowingStronger = null, bool WhirlwindUpgrade = false, int ChomperDazed = 0,
+    private sealed record PowerEffects(bool EnemyApotheosis = false, bool BigKnife = false, bool EnemyClownCollege = false, int EnemySolidTimeAmount = 0, string? PlayerSolidTimeEntry = null, GrowingStrongerEffect? GrowingStronger = null, bool WhirlwindUpgrade = false, int ChomperDazed = 0,
         HashSet<(ushort Monster, short Node)>? ChomperMoves = null,
         HashSet<(ushort Monster, short Node)>? PunchConstructMoves = null, HashSet<(ushort Monster, short Node)>? MechaKnightMoves = null, string? HittingStrideEntry = null, bool EnemyRecycleBin = false, decimal DeadeyeAimBonus = 0m, decimal DawnRegenPercent = 0m, int CourageTier = 0, decimal? EntomancerHpMultiplier = null, HashSet<(ushort Monster, short Node)>? UnityAttackMoves = null,
-        KingdomArmyEffect? KingdomArmy = null, UniversalScopeEffect? UniversalScope = null, bool EnemyFeyMagic = false, int FeyMagicSlot = -1, string? PlayerDualWieldEntry = null, string? InfernalConduitEntry = null, string? BurnEntry = null, int BurnStacks = 0, int GoldPerDamage = 0,
+        KingdomArmyEffect? KingdomArmy = null, KingdomArmyEffect? SendThemIn = null, UniversalScopeEffect? UniversalScope = null, bool EnemyFeyMagic = false, int FeyMagicSlot = -1, string? PlayerDualWieldEntry = null, string? InfernalConduitEntry = null, string? BurnEntry = null, int BurnStacks = 0, int GoldPerDamage = 0,
         ushort BurnDefId = 0, ushort SlowDefId = 0, ushort TemporarySlowDefId = 0, int FrostSlot = -1,
         int VeilStacks = 0, int[]? DragonFruitHp = null, decimal HextechGoldMultiplier = 1m,
         int FinalFormTier = 0, int FinalFormSlot = -1, ushort PlatingDefId = 0,
@@ -27,7 +27,7 @@ internal static partial class HotKernelBridge
         ArchmageEffect? Archmage = null, bool DivineConsumed = false, int DivineSlot = -1,
         HotOrbId[]? VoltaicHistory = null, int VoltaicSlot = -1,
         int EnemyDamageSlot = -1, ushort BloodPactDefId = 0,
-        bool EnemyOminousPact = false, EnemySoulEaterEffect? EnemySoulEater = null, ushort EnemyDoomDefId = 0, string? NecrobinderContractEntry = null,
+        bool EnemyOminousPact = false, EnemySoulEaterEffect? EnemySoulEater = null, ushort EnemyDoomDefId = 0, string? NecrobinderContractEntry = null, string? HunterContractEntry = null,
         string? AutomatonContractEntry = null, bool AutomatonConvertsOrbs = false,
         string? BorrowedTimeUpgradeEntry = null, int BorrowedTimeSlot = -1, int EnemyDoomsday = 0, bool CrashLandingUpgrade = false, bool PersistentRage = false, bool PersistentReflect = false, bool EnemyCorrosion = false, bool EnemyShrinkRay = false, bool EnemyFirebrand = false, ushort EnemyShrinkDefId = 0,
         ColorDiscoveryEffect? ColorDiscovery = null, GiantSlayerEffect? PlayerGiantSlayer = null,
@@ -60,10 +60,11 @@ internal static partial class HotKernelBridge
         int MiserableFateDivisor = 0, PartingShotEffect? PartingShot = null,
         SingularityAIEffect? SingularityAI = null, int RepulsorSlippery = 0, int TungstenRodReduction = 0,
         string? HeavenlyDrillEntry = null, bool EnemyLightEmUp = false, int EnemyAttackCostSlot = -1, int EnemyAttackCostPeriod = 0,
-        string? PlayerSpeedDemonEntry = null, decimal SpeedDemonBlockPercent = 0m, decimal DevilsDanceHealPercent = 0m, decimal GoldrendDamageMultiplier = 1m,
+        string? PlayerSpeedDemonEntry = null, decimal SpeedDemonBlockPercent = 0m, decimal DevilsDanceHealPercent = 0m, DevilsDanceEffect? PlayerDevilsDance = null, decimal GoldrendDamageMultiplier = 1m,
         decimal GoliathHpMultiplier = 1m, decimal GoliathSustainMultiplier = 1m, bool Nightmare = false,
         string? MixedFeelingsEntry = null, int MixedFeelingsJoyCount = 0,
         string? ViolentChordEntry = null, int LeafSlimeInterval = 0, bool LeafSlimeConsumed = false, int LeafSlimeSlot = -1,
+        int SlimedBerserkerCards = 0, bool SlimedBerserkerConsumed = false, int SlimedBerserkerSlot = -1,
         int VineShamblerInterval = 0, bool VineShamblerConsumed = false, int VineShamblerSlot = -1,
         string? PreparedForgeEntry = null, int PreparedForgeDraw = 0,
         string? BodyguardUpgradeEntry = null, int SoulFyshBeckons = 0,
@@ -83,13 +84,13 @@ internal static partial class HotKernelBridge
         int EnemySwiftThreshold = 0, int EnemySwiftDraws = 0, int EnemySwiftSlot = -1, UnbrokenSongEffect? UnbrokenSong = null,
         bool EnemyVitalitySurge = false, string? MyShiniesEntry = null,
         int EnemyBasicsLimit = 0, int EnemyBasicsPlays = 0, int EnemyBasicsSlot = -1, FeedEffect? Feed = null,
-        int EnemySerpentsFang = 0, SacredTreasuresEffect? SacredTreasures = null, WitchcapEffect? Witchcap = null, OvertoneEffect? Overtone = null, bool DefendUpgrade = false, bool StrikeUpgrade = false, StrikeGrowthEffect? StrikeGrowth = null,
+        int EnemySerpentsFang = 0, SacredTreasuresEffect? SacredTreasures = null, WitchcapEffect? Witchcap = null, OvertoneEffect? Overtone = null, EarthAwakensEffect? EarthAwakens = null, string? PlayerEndlessRotationEntry = null, bool DefendUpgrade = false, bool StrikeUpgrade = false, StrikeGrowthEffect? StrikeGrowth = null,
         bool TankEngine = false, int TankEngineSlot = -1,
         bool EnemyOwl = false, bool EnemyGlobeHead = false, ushort HextechSoarDefId = 0, ushort HextechGalvanicDefId = 0,
         bool MindToMatter = false, bool EnemyAnthonyBias = false, int PermanentDeckCount = -1, int PermanentDeckSlot = -1,
         RekindleEffect? Rekindle = null, ArcanePunchEffect? ArcanePunch = null, UnsealedThroneEffect? UnsealedThrone = null,
         int LivingFogSkills = -1, int LivingFogSlot = -1,
-        int EnemyLoopDrawReduction = 0, decimal EnemyAncientWineHeal = 0m, bool EnemyBlueCandleMedkit = false, bool EnemySkulkingColony = false,
+        int EnemyLoopDrawReduction = 0, decimal EnemyAncientWineHeal = 0m, bool EnemyBlueCandleMedkit = false, string? PlayerBlueCandleEntry = null, bool EnemySkulkingColony = false,
         bool EnemyDualWield = false, string? PlayerEightPennyEntry = null, int PlayerEightPennyReplays = 0);
 
     private sealed record CantTouchThisEffect(string Entry, decimal MinCost, int Buffer, ushort BufferDefId = 0);
@@ -118,6 +119,8 @@ internal static partial class HotKernelBridge
         PowerEffects powers = capture.Effects.Powers;
         if (powers.KingdomArmy is { } army)
             DefineKingdomArmy(ctx, army);
+        if (powers.SendThemIn is { } send)
+            DefineMinionGeneration(ctx, send, HotHookMask.BeforeHandDraw);
         if (powers.UniversalScope is { } scope)
         {
             int index = ctx.Relics.FindIndex(def => def.Entry == scope.Entry);
@@ -583,6 +586,12 @@ internal static partial class HotKernelBridge
             powers = powers with { VineShamblerSlot = AddEnemyProcSlot(ctx, ref hot, activeRelics, activeRelicDefIds,
                 "HEXTECH_COMPAT_VINE_SHAMBLER", HotHookMask.BeforeSideTurnStart, powers.VineShamblerConsumed ? 1 : 0) };
         }
+        if (powers.SlimedBerserkerCards > 0)
+        {
+            ctx.EnsureCanonicalCardDef(ModelDb.Card<Slimed>());
+            powers = powers with { SlimedBerserkerSlot = AddEnemyProcSlot(ctx, ref hot, activeRelics, activeRelicDefIds,
+                "HEXTECH_COMPAT_SLIMED_BERSERKER", HotHookMask.BeforeSideTurnStart, powers.SlimedBerserkerConsumed ? 1 : 0) };
+        }
         if (powers.LeafSlimeInterval > 0)
         {
             ctx.EnsureCanonicalCardDef(ModelDb.Card<Slimed>());
@@ -687,6 +696,8 @@ internal static partial class HotKernelBridge
                 throw Unsupported("Giant Slayer definition could not be captured");
             ctx.Relics[index] = CreateBridgeRelic((ushort)index, slayer.Entry, HotHookMask.ModifyHandDraw, false);
         }
+        if (powers.HunterContractEntry is { } hunter)
+            DefineHunterContract(ctx, hunter);
         if (powers.NecrobinderContractEntry is { } contract)
             DefineNecrobinderContract(ctx, contract);
         if (powers.EnemyOminousPact)
@@ -1014,6 +1025,15 @@ internal static partial class HotKernelBridge
             }
             if (args.Side != HotCombatSide.Player)
                 return;
+            if (powers.SlimedBerserkerSlot >= 0 && s.RoundNumber == 1
+                && s.RelicStates[powers.SlimedBerserkerSlot].Current == 0 && s.Player.CurrentHp > 0)
+            {
+                s.RelicStates[powers.SlimedBerserkerSlot].Current = 1;
+                ushort slimed = rules.GetCardDefId(HotCustomCardId.Slimed);
+                for (int i = 0; i < powers.SlimedBerserkerCards && !scratch.NeedsChoice; i++)
+                    HotCombatEngine.AddGeneratedFixedCard(ref s, ref cold, rules, scratch, slimed,
+                        HotPileKind.Discard, dstOffset: 0, createdByPlayer: false);
+            }
             if (powers.LeafSlimeSlot >= 0 && !scratch.NeedsChoice && s.RelicStates[powers.LeafSlimeSlot].Current == 0
                 && HextechRoundInterval.IsDue(s.RoundNumber, powers.LeafSlimeInterval))
             {
@@ -1193,6 +1213,9 @@ internal static partial class HotKernelBridge
     private static bool DispatchCompatPower(ref CombatHotState s, ref HotColdSidecar? cold, HotRules rules,
         HotExecScratch scratch, HotHookMask hook, int powerIdx, HotPowerDef def, ref HotHookArgs args)
     {
+        if (def.PowerId == HotPowerId.RollingBoulderPower && hook == HotHookMask.AfterSideTurnStart
+            && ApplyEarthAwakensRoll(ref s, ref cold, rules, scratch, powerIdx, def.DefId))
+            return false;
         if (def.PowerId == HotPowerId.RagePower && hook == HotHookMask.AfterTurnEnd
             && s.Powers[powerIdx].OwnerSlot == 0
             && CapturedRules.TryGetValue(rules.RulesSnapshot, out CombatEffects? rageEffects)

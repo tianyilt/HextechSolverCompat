@@ -1,6 +1,6 @@
 # HextechRunes × CombatSolver Compatibility
 
-## 0.2.235 Windows preview
+## 0.2.243 Windows preview
 
 Install **HextechSolverCompat** in the game's `mods/HextechSolverCompat` folder. Use Steam Workshop for [CombatSolver 1.1.1](https://steamcommunity.com/sharedfiles/filedetails/?id=3790899961), [HextechRunes 0.11.0](https://steamcommunity.com/sharedfiles/filedetails/?id=3747501308), and [RitsuLib 0.6.27](https://steamcommunity.com/sharedfiles/filedetails/?id=3747602295). This preview requires the reviewed Slay the Spire 2 **0.115.0 Windows** binary. The Workshop versions listed here are the reviewed builds. Other dependency builds log a warning and proceed to patch installation. A patch installation failure disables the bridge and rolls back its patches.
 
@@ -61,6 +61,22 @@ In 0.2.45, Corpse Explosion applies Poison equal to a defeated enemy's max HP to
 In 0.2.46, Vigor Forger grants Vigor during simulated player-turn setup, including the opening turn. Previously, a fight with this forger fell back to native setup and left Gambling Chip's choice outside the solver. Live verification of the choice is pending.
 
 In 0.2.148, Fey Magic resolves before Omni Dragon Soul at player-side turn start. On Decimillipede turn three, the solver placed Vulnerable before Shrink and No Draw, while live combat placed it after both. The Release build and Steam main-menu startup passed. Live continuation reuse verification is pending.
+
+In 0.2.243, Solid Time appears in Growth. Each distinct deck Power stored by the planned route earns one reward at the configured HP allowance.
+
+In 0.2.242, player Blue Candle Medkit allows Status and Curse cards to be played, waives their fixed costs, and sends them to Exhaust.
+
+In 0.2.241, Devil’s Dance gains max HP after every three Attack plays, and enemy Slimed Berserker adds Slimed cards to the discard pile at combat start.
+
+In 0.2.240, Send Them In generates the same minion card as the live Regent rune before hand draw and imports its generation count for route recalculation.
+
+In 0.2.239, the Hunter Abyssal Contract reduces Snakebite energy cost by one and auto-plays the first available Snakebite after every two Skill plays.
+
+In 0.2.238, Endless Rotation uses the native end-of-turn energy expiration and matches live card identities during deployment.
+
+In 0.2.237, player Endless Rotation makes cards already in hand free when the player shuffles. The solver imports the live star-cost waiver when starting mid-turn.
+
+In 0.2.236, Earth Awakens starts a separate Rolling Boulder for every eight cards drawn and rolls multiple boulders together at player turn start.
 
 In 0.2.235, enemy Bad Taste heals an enemy that receives a qualifying debuff for 1% of its max HP, rounded down with a minimum of one.
 

@@ -150,6 +150,8 @@ internal static partial class HotKernelBridge
         InstallPartingShot(harmony);
         InstallEnlightenment(harmony);
         InstallBigKnife(harmony);
+        InstallPlayerBlueCandleMedkit(harmony);
+        InstallPlayerEndlessRotation(harmony);
         InstallManipulateReality(harmony);
         InstallMiseryCardSource(harmony);
         Patch(harmony, typeof(HotRegentNecro), "TryExecuteCustomCardBody", prefix: nameof(PlayUpgradedCrashLanding));
@@ -188,10 +190,10 @@ internal static partial class HotKernelBridge
 
     private static bool IsSupportedRelic(AbstractModel? model)
         => model is SwiftAndSafeRune or BigStrengthRune or GlassCannonRune or HeavyHitterRune or TapDanceRune or ForgottenSoulRune
-            or BoneGuardRune or BigKnifeRune or ImmortalBoneRune or VampireCrawlerRune or MyriadSwordsRune or NineDragonPowerRune or GrowingStrongerRune or HittingStrideRune or DeadeyeRune or KingdomArmyRune or UniversalScopeRune or MoreUniversalScopeRune or MostUniversalScopeRune or DualWieldRune or JeweledGauntletRune or FanTheHammerRune or InfiniteLoopRune or EurekaRune or DeviantCognitionRune or BurningInterestRune or InfernalConduitRune or TauntRune or BodyguardUpgradeRune or SoulUpgradeRune or WhirlwindUpgradeRune or MadScientistRune or OrbSymbiosisRune or HappyAccidentRune or ClawUpgradeRune or BrandUpgradeRune or ExplosionArtRune
+            or BoneGuardRune or BigKnifeRune or ImmortalBoneRune or VampireCrawlerRune or MyriadSwordsRune or NineDragonPowerRune or GrowingStrongerRune or HittingStrideRune or DeadeyeRune or KingdomArmyRune or SendThemInRune or UniversalScopeRune or MoreUniversalScopeRune or MostUniversalScopeRune or DualWieldRune or JeweledGauntletRune or FanTheHammerRune or InfiniteLoopRune or EurekaRune or DeviantCognitionRune or BurningInterestRune or InfernalConduitRune or TauntRune or BodyguardUpgradeRune or SoulUpgradeRune or WhirlwindUpgradeRune or MadScientistRune or OrbSymbiosisRune or HappyAccidentRune or ClawUpgradeRune or BrandUpgradeRune or ExplosionArtRune
             or BlockForge or PreparedForge or VigorForge or NecrobinderForge or SummonForge or SummonForthRune or StarsForge or SilverStarsForge or CantTouchThisRune or CorruptedBranchRune
             or UltimateRefreshRune or HastyScribbleRune or FirstAidKitRune or UnbrokenSongRune or MyShiniesUpgradeRune or FeedUpgradeRune or BorrowedTimeUpgradeRune or CrashLandingUpgradeRune or ReflectUpgradeRune or DefendUpgradeRune or StrikeUpgradeRune or EightPennyGateRune or PrecisionCognitionRune or DrawYourSwordRune or CoreOverloadRune or VoltaicUpgradeRune or TarotClothRune or BladeWaltzRune or BloodthirstRune or ColorDiscoveryRune or GiantSlayerRune or PactsEndUpgradeRune or HangUpgradeRune or ScaredStiffRune or LifeFlowRune or SingularityAIRune or BlankCheckRune or GoldrendRune or BashUpgradeRune or RageUpgradeRune or GroundedRune or HeldShotRune or TriPrismRune or TanksShieldRune or StormUpgradeRune or ArcanePunchRune or RekindleRune or UnsealedThroneRune or ClownCollegeRune or MixedFeelingsRune or ViolentChordUpgradeRune
-            or BackToBasicsRune or CircleOfDeathRune or PartingShotRune or MasterOfDualityRune or FuriousGlareRune or CorpseExplosionRune or ShrinkRayRune or GrandFinaleUpgradeRune or SkyDrillUpgradeRune or VenerateUpgradeRune or GalacticGiftRune or RallyingCallRune or CorrosiveWaveUpgradeRune or JackpotUpgradeRune or OblivionUpgradeRune or MiseryRune or MiseryUpgradeRune or RoyaltiesUpgradeRune or OminousPactRune or ThreeSacredTreasuresQuestRune or WoogletsWitchcapQuestRune or SpeedDemonRune or GoldenSpatulaRune or OvertoneRune
+            or BackToBasicsRune or CircleOfDeathRune or PartingShotRune or MasterOfDualityRune or FuriousGlareRune or CorpseExplosionRune or ShrinkRayRune or GrandFinaleUpgradeRune or SkyDrillUpgradeRune or VenerateUpgradeRune or GalacticGiftRune or RallyingCallRune or CorrosiveWaveUpgradeRune or JackpotUpgradeRune or OblivionUpgradeRune or MiseryRune or MiseryUpgradeRune or RoyaltiesUpgradeRune or OminousPactRune or ThreeSacredTreasuresQuestRune or WoogletsWitchcapQuestRune or SpeedDemonRune or GoldenSpatulaRune or OvertoneRune or EarthAwakensRune or EndlessRotationRune or DevilsDanceRune or BlueCandleMedkitRune
             // Combat entry and BeforeCombatStart effects are already in the live root, even at turn-one setup.
             or BadgeBrothersRune or BeginningAndEndRune or EasyDoesItRune or ForbiddenGrimoireRune or GhostFormRune
             or HardBonesRune or KeystoneHunterRune or MonarchsGazeRune or OverlordBloodArmorRune or StartupRoutineRune
@@ -267,9 +269,14 @@ internal static partial class HotKernelBridge
             BigKnife: owner.GetRelic<BigKnifeRune>() != null,
             UniversalScope: CaptureUniversalScope(owner),
             KingdomArmy: CaptureKingdomArmy(owner),
+            SendThemIn: CaptureSendThemIn(owner),
             DefendUpgrade: owner.GetRelic<DefendUpgradeRune>() != null,
             PlayerSpeedDemonEntry: owner.GetRelic<SpeedDemonRune>() is { IsMelted: false } speedDemonRune ? speedDemonRune.Id.Entry : null,
+            PlayerBlueCandleEntry: owner.GetRelic<BlueCandleMedkitRune>() is { IsMelted: false } blueCandle ? blueCandle.Id.Entry : null,
+            PlayerEndlessRotationEntry: owner.GetRelic<EndlessRotationRune>() is { IsMelted: false } rotation ? rotation.Id.Entry : null,
             Overtone: CaptureOvertone(owner),
+            EarthAwakens: CaptureEarthAwakens(owner.GetRelic<EarthAwakensRune>()),
+            PlayerDevilsDance: CaptureDevilsDance(owner.GetRelic<DevilsDanceRune>()),
             Witchcap: CaptureWitchcap(owner.GetRelic<WoogletsWitchcapQuestRune>()),
             SacredTreasures: CaptureSacredTreasures(owner.GetRelic<ThreeSacredTreasuresQuestRune>()),
             StrikeUpgrade: owner.GetRelic<StrikeUpgradeRune>() is { IsMelted: false },
@@ -356,7 +363,7 @@ internal static partial class HotKernelBridge
                     MonsterHexKind.ChargeUp => EnemyEffects.None, // Captured as a power reaction.
                     MonsterHexKind.SpinToWin => EnemyEffects.None, // Captured as a resource modifier.
                     MonsterHexKind.HauntedShip => EnemyEffects.None, // Opening Dazed cards are already in the live piles.
-                    MonsterHexKind.Goliath or MonsterHexKind.LeafSlime or MonsterHexKind.UnmovableMountain
+                    MonsterHexKind.Goliath or MonsterHexKind.LeafSlime or MonsterHexKind.SlimedBerserker or MonsterHexKind.UnmovableMountain
                         or MonsterHexKind.ScrollOfBiting or MonsterHexKind.Aeonglass
                         or MonsterHexKind.TanksShield or MonsterHexKind.WarmogsSpirit or MonsterHexKind.MountainSoul or MonsterHexKind.Nightstalking => EnemyEffects.None, // Captured separately.
                     MonsterHexKind.EndlessRotation => EnemyEffects.EndlessRotation,
@@ -579,6 +586,13 @@ internal static partial class HotKernelBridge
                     VineShamblerConsumed = HextechCombatProcTracker.GetGlobalProcsInCombat(modifier.CombatTracking,
                         $"round-once:{MonsterHexKind.VineShambler}:{state.RoundNumber}") > 0,
                 };
+            if (modifier.HasActiveMonsterHex(MonsterHexKind.SlimedBerserker))
+                powers = powers with
+                {
+                    SlimedBerserkerCards = context.TierValue(MonsterHexKind.SlimedBerserker, 5, 10, 15),
+                    SlimedBerserkerConsumed = HextechCombatProcTracker.GetGlobalProcsInCombat(modifier.CombatTracking,
+                        $"round-once:{MonsterHexKind.SlimedBerserker}:1") > 0,
+                };
             if (modifier.HasActiveMonsterHex(MonsterHexKind.LeafSlime))
                 powers = powers with
                 {
@@ -775,6 +789,10 @@ internal static partial class HotKernelBridge
                         AutomatonContractEntry = relic.Id.Entry,
                         AutomatonConvertsOrbs = HasAutomatonOrbConversion(automatonContract),
                     };
+                    break;
+                case RelicModel hunter when IsHunterContract(hunter):
+                    ValidateSponsorPackBinary(hunter);
+                    powers = powers with { HunterContractEntry = hunter.Id.Entry };
                     break;
                 case RelicModel contract when IsNecrobinderContract(contract):
                     ValidateSponsorPackBinary(contract);
@@ -1211,7 +1229,7 @@ internal static partial class HotKernelBridge
         return scope switch
         {
             "combat_modifier" or "run_modifier" => !ReferenceEquals(model, capture.Modifier),
-            "relic" => !IsSupportedRelic(model) && !(model is RelicModel relic && (IsNecrobinderContract(relic) || IsAutomatonContract(relic) || IsSponsorOpeningOrRewardRelic(relic))),
+            "relic" => !IsSupportedRelic(model) && !(model is RelicModel relic && (IsHunterContract(relic) || IsNecrobinderContract(relic) || IsAutomatonContract(relic) || IsSponsorOpeningOrRewardRelic(relic))),
             "enchantment" when model is UniversalSpiral spiral => spiral.DynamicVars["Times"].IntValue != 1,
             "enchantment" when model is EnchantmentModel evolution && IsSponsorEvolution(evolution) => CheckSponsorEvolution(evolution),
             "enchantment" when IsSponsorEntropyEnchantment(model) => CheckSponsorEntropyCompatibility(model),
@@ -1767,7 +1785,9 @@ internal static partial class HotKernelBridge
     {
         if (relic is UniversalScopeRuneBase && _capture?.Effects.Powers.UniversalScope?.Entry == relic.Id.Entry)
             isStateful = true;
-        if (_capture != null && relic is SwiftAndSafeRune or FanTheHammerRune or CorruptedBranchRune or CircleOfDeathRune or UnbrokenSongRune or InfernalConduitRune or KingdomArmyRune or HappyAccidentRune or ColorDiscoveryRune or ScaredStiffRune or BrandUpgradeRune or ArcanePunchRune or RekindleRune or JeweledGauntletRune or TriPrismRune or ThreeSacredTreasuresQuestRune or WoogletsWitchcapQuestRune or SpeedDemonRune or OvertoneRune)
+        if (_capture != null && IsHunterContract(relic))
+            isStateful = true;
+        if (_capture != null && relic is SwiftAndSafeRune or FanTheHammerRune or CorruptedBranchRune or CircleOfDeathRune or UnbrokenSongRune or InfernalConduitRune or KingdomArmyRune or SendThemInRune or HappyAccidentRune or ColorDiscoveryRune or ScaredStiffRune or BrandUpgradeRune or ArcanePunchRune or RekindleRune or JeweledGauntletRune or TriPrismRune or ThreeSacredTreasuresQuestRune or WoogletsWitchcapQuestRune or SpeedDemonRune or OvertoneRune or EarthAwakensRune or DevilsDanceRune)
             isStateful = true;
     }
 
@@ -1811,6 +1831,12 @@ internal static partial class HotKernelBridge
             __result = new HotRelicState { Current = (int)ScopeOrdinalField.GetValue(relic)! };
         if (_capture != null && relic is SpeedDemonRune speedDemon)
             __result = new HotRelicState { Current = PlayerSpeedDemonTriggered(speedDemon) ? 1 : 0 };
+        if (_capture != null && IsHunterContract(relic))
+            __result = CaptureHunterContractState(relic);
+        if (_capture != null && relic is DevilsDanceRune dance)
+            __result = new HotRelicState { Current = dance.SavedAttacksPlayedThisCombat };
+        if (_capture != null && relic is EarthAwakensRune earth)
+            __result = new HotRelicState { Current = earth.SavedCardsDrawnThisCombat };
         if (_capture != null && relic is OvertoneRune overtone)
             __result = CaptureOvertoneState(overtone);
         if (_capture != null && relic is WoogletsWitchcapQuestRune witchcap)
@@ -1827,6 +1853,8 @@ internal static partial class HotKernelBridge
             __result = new HotRelicState { Current = rekindle.SavedExhaustedCardsThisCombat };
         if (_capture != null && relic is BrandUpgradeRune brand)
             __result = new HotRelicState { Current = brand.SavedCounter };
+        if (_capture != null && relic is SendThemInRune send)
+            __result = new HotRelicState { Current = SendThemInOrdinal(send) };
         if (_capture != null && relic is KingdomArmyRune army)
             __result = new HotRelicState { Current = (int)KingdomArmyOrdinal.GetValue(army)! };
         if (_capture != null && relic is ColorDiscoveryRune discovery)

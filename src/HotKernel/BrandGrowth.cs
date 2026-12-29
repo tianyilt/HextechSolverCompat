@@ -26,6 +26,7 @@ internal static partial class HotKernelBridge
         InstallStrikeGrowth();
         RegisterSacredTreasuresGrowth();
         RegisterWitchcapGrowth();
+        RegisterSolidTimeGrowth();
         _brandGrowth = GrowthSourceMirrors.Register("HextechSolverCompat.BrandUpgrade",
             () => ModelDb.Card<Brand>(),
             card => card is Brand && card.Owner?.Relics.Any(relic => relic is BrandUpgradeRune && !relic.IsMelted) == true,
@@ -33,15 +34,16 @@ internal static partial class HotKernelBridge
     }
 
     // CombatSolver treats its last growth slot as padding. Retain it in packed branches.
-    private static void SaveBrandGrowth(ref CombatHotState s, out (ushort Brand, byte StrikeLow, byte StrikeHigh, byte Quest) __state)
-        => __state = (s.Growth[BrandGrowthSlot], s.PadCore1, s.PadCore2, s.PadCore3);
+    private static void SaveBrandGrowth(ref CombatHotState s, out (ushort Brand, byte StrikeLow, byte StrikeHigh, byte Quest, ushort SolidTime) __state)
+        => __state = (s.Growth[BrandGrowthSlot], s.PadCore1, s.PadCore2, s.PadCore3, s.Fool.Pad1);
 
-    private static void RestoreBrandGrowth(ref CombatHotState s, (ushort Brand, byte StrikeLow, byte StrikeHigh, byte Quest) __state)
+    private static void RestoreBrandGrowth(ref CombatHotState s, (ushort Brand, byte StrikeLow, byte StrikeHigh, byte Quest, ushort SolidTime) __state)
     {
         s.Growth[BrandGrowthSlot] = __state.Brand;
         s.PadCore1 = __state.StrikeLow;
         s.PadCore2 = __state.StrikeHigh;
         s.PadCore3 = __state.Quest;
+        s.Fool.Pad1 = __state.SolidTime;
     }
 
     private static void AddBrandGrowthCredit(in CombatHotState s, in HotSearchPolicy policy, ref int credit, ref int count)
@@ -50,7 +52,9 @@ internal static partial class HotKernelBridge
             return;
 
         int strikes = GetStrikeGrowth(in s);
-        count += strikes;
+        int storedPowers = s.Fool.Pad1;
+        count += strikes + storedPowers;
+        credit += policy.EffectiveGrowthBudgets.Get(_solidTimeGrowth) * storedPowers;
         if ((s.PadCore3 & SacredTreasuresGrowthBit) != 0)
         {
             count++;
